@@ -8,8 +8,8 @@
 
 Уже знаете, что у вас стоит?
 
-- [Версия с GPU (NVIDIA)](https://github.com/Supremeister/Transcription-AI/releases/latest/download/Transcriptor-GPU-Latest.exe) — быстрее в 5–10 раз, около 1,9 ГБ.
-- [Версия для процессора](https://github.com/Supremeister/Transcription-AI/releases/latest/download/Transcriptor-CPU-Latest.exe) — работает на любой машине, легче и медленнее.
+- [Версия с GPU (NVIDIA)](https://github.com/Supremeister/Transcription-AI/releases/latest/download/Transcriptor-GPU-Setup-Latest.exe) — быстрее в 5–10 раз, около 1,9 ГБ.
+- [Версия для процессора](https://github.com/Supremeister/Transcription-AI/releases/latest/download/Transcriptor-CPU-Setup-Latest.exe) — работает на любой машине, легче и медленнее.
 
 Установщик ставится без прав администратора. При первом запуске приложение загрузит модели распознавания (~850 МБ). Дальше обновления приходят в само приложение: появится кнопка «Обновить и перезапустить», и каждая сборка обновляется со своего канала — CPU не превратится в GPU и наоборот.
 
