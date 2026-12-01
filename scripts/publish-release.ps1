@@ -115,6 +115,17 @@ foreach ($build in $builds) {
 }
 
 # --- 5. Постоянные имена и манифест для тестера -----------------------------
+$unsigned = @()
+foreach ($build in $builds) {
+  $setup = Join-Path $out ("{0}-{1}.exe" -f $build.name, $version)
+  $sig = Get-AuthenticodeSignature $setup
+  if ($sig.Status -ne 'Valid') { $unsigned += $build.variant }
+}
+if ($unsigned.Count -gt 0) {
+  Write-Host ("ВНИМАНИЕ: без подписи ({0}). Smart App Control на части компьютеров заблокирует запуск, SmartScreen покажет неизвестного издателя." -f ($unsigned -join ', ')) -ForegroundColor Yellow
+  Write-Host 'Подпись: задайте CSC_LINK и CSC_KEY_PASSWORD перед сборкой (electron-builder подпишет установщики), тестер — scripts\sign-artifacts.ps1.' -ForegroundColor Yellow
+}
+
 $stable = @{}
 foreach ($build in $builds) {
   $setup = Join-Path $out ("{0}-{1}.exe" -f $build.name, $version)
