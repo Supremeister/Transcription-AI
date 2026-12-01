@@ -25,6 +25,10 @@ out/
 # Build artifacts (тяжёлые файлы)
 dist-exe/
 build_tmp/
+dist-cpu/
+build-cpu/
+.snapshots/
+tester/*.exe
 
 # Бинари (скачиваются/генерируются отдельно)
 electron/resources/node.exe

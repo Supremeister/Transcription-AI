@@ -1,7 +1,8 @@
-const { app, BrowserWindow, ipcMain, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, safeStorage, shell } = require('electron');
 const path = require('path');
-const { spawn, spawnSync } = require('child_process');
+const { spawn, spawnSync, execFileSync } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const { autoUpdater } = require('electron-updater');
 
 let mainWindow = null;
@@ -11,6 +12,7 @@ let botProcess = null;
 let botUsername = null;
 const USER_CONFIG_VERSION = 2;
 const PI_THINKING_LEVELS = new Set(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
+const APP_VERSION = app.getVersion();
 
 const IS_PROD = app.isPackaged;
 const APP_PATH = app.getAppPath();
@@ -18,15 +20,31 @@ const RESOURCES = process.resourcesPath;
 
 // Логирование в файл для отладки
 const logFile = path.join(app.getPath('userData'), 'app.log');
+const LOG_MAX_BYTES = 5 * 1024 * 1024;
+
+function redact(text) {
+  return String(text)
+    .replace(/bot\d+:[A-Za-z0-9_-]+/gi, 'bot[REDACTED]')
+    .replace(/hf_[A-Za-z0-9]{20,}/g, 'hf_[REDACTED]')
+    .replace(/sk-[A-Za-z0-9_-]{16,}/g, 'sk-[REDACTED]');
+}
+
+function rotateLog() {
+  try {
+    if (fs.statSync(logFile).size > LOG_MAX_BYTES) {
+      fs.renameSync(logFile, logFile.replace(/\.log$/, '.1.log'));
+    }
+  } catch (e) {}
+}
+
 function log(msg) {
-  const safeMsg = String(msg).replace(
-    /bot\d+:[A-Za-z0-9_-]+/gi,
-    'bot[REDACTED]'
-  );
+  const safeMsg = redact(msg);
   const line = `[${new Date().toISOString()}] ${safeMsg}\n`;
   console.log(safeMsg);
   try { fs.appendFileSync(logFile, line); } catch(e) {}
 }
+
+rotateLog();
 
 log(`Запуск. IS_PROD=${IS_PROD}`);
 log(`APP_PATH=${APP_PATH}`);
@@ -330,38 +348,195 @@ function createWindow() {
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
+const updateState = {
+  status: 'idle', // idle | checking | available | downloading | ready | uptodate | error | disabled
+  version: null,
+  percent: 0,
+  error: null,
+  checkedAt: null,
+};
+
+function currentUpdateState() {
+  return { ...updateState };
+}
+
+function setUpdateState(patch) {
+  Object.assign(updateState, patch);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('update-state', currentUpdateState());
+  }
+}
+
+let updaterReady = false;
+
+function autoUpdateDisabled() {
+  return String(loadEnvVar('DISABLE_AUTO_UPDATE') || '').toLowerCase() === 'true';
+}
+
+function initAutoUpdater() {
+  if (!IS_PROD) {
+    log('ℹ️ Автообновление недоступно в режиме разработки');
+    return;
+  }
+  if (autoUpdateDisabled()) {
+    updateState.status = 'disabled';
+    log('ℹ️ Автообновление отключено (DISABLE_AUTO_UPDATE=true)');
+    return;
+  }
+  try {
+    autoUpdater.logger = {
+      info: (m) => log(String(m)),
+      warn: (m) => log(String(m)),
+      error: (m) => log(String(m)),
+      debug: () => {},
+    };
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.allowPrerelease = false;
+
+    autoUpdater.on('checking-for-update', () => setUpdateState({ status: 'checking', error: null }));
+    autoUpdater.on('update-available', (info) => {
+      log(`[Updater] Доступна версия ${info.version}`);
+      setUpdateState({ status: 'available', version: info.version, error: null });
+      if (mainWindow) mainWindow.webContents.send('update-available', { version: info.version });
+    });
+    autoUpdater.on('update-not-available', () => {
+      setUpdateState({ status: 'uptodate', checkedAt: Date.now() });
+    });
+    autoUpdater.on('download-progress', (progress) => {
+      setUpdateState({ status: 'downloading', percent: Math.round(progress.percent || 0) });
+    });
+    autoUpdater.on('update-downloaded', (info) => {
+      log(`[Updater] Версия ${info.version} скачана`);
+      setUpdateState({ status: 'ready', version: info.version, percent: 100 });
+      if (mainWindow) mainWindow.webContents.send('update-downloaded', { version: info.version });
+    });
+    autoUpdater.on('error', (e) => {
+      const message = e && e.message ? e.message : String(e);
+      log(`[Updater] Ошибка: ${message}`);
+      setUpdateState({ status: 'error', error: message });
+    });
+
+    updaterReady = true;
+    log(`Автообновление включено. Текущая версия ${APP_VERSION}`);
+    setTimeout(() => autoUpdater.checkForUpdates().catch(() => {}), 5000);
+    setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 4 * 60 * 60 * 1000);
+  } catch (e) {
+    setUpdateState({ status: 'error', error: e.message });
+    log(`❌ Автообновление не запустилось: ${e.message}`);
+  }
+}
+
+async function checkForUpdatesManually() {
+  if (!updaterReady) {
+    throw new Error(
+      IS_PROD
+        ? 'Автообновление отключено в этой сборке (DISABLE_AUTO_UPDATE=true)'
+        : 'Проверка обновлений работает только в установленной версии'
+    );
+  }
+  setUpdateState({ status: 'checking', error: null });
+  await autoUpdater.checkForUpdates();
+  return currentUpdateState();
+}
+
+function readTail(file, maxBytes) {
+  try {
+    const stat = fs.statSync(file);
+    const start = Math.max(0, stat.size - maxBytes);
+    const length = stat.size - start;
+    const buffer = Buffer.alloc(length);
+    const fd = fs.openSync(file, 'r');
+    try { fs.readSync(fd, buffer, 0, length, start); } finally { fs.closeSync(fd); }
+    return buffer.toString('utf8');
+  } catch (e) {
+    return `Не удалось прочитать лог: ${e.message}`;
+  }
+}
+
+function gpuDescription() {
+  const parts = [];
+  try {
+    const out = execFileSync(
+      'nvidia-smi',
+      ['--query-gpu=name,driver_version,memory.total', '--format=csv,noheader'],
+      { encoding: 'utf8', timeout: 5000, windowsHide: true }
+    );
+    if (out.trim()) parts.push(`NVIDIA: ${out.trim()}`);
+  } catch (e) {}
+  try {
+    const out = execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command',
+        "Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name + ' | драйвер ' + $_.DriverVersion }"],
+      { encoding: 'utf8', timeout: 10000, windowsHide: true }
+    );
+    if (out.trim()) parts.push(out.trim());
+  } catch (e) {}
+  return parts.length ? parts.join(' / ') : 'не определено';
+}
+
+async function fetchLocalJson(url) {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(4000) });
+    return await response.json();
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
+async function saveDiagnostics() {
+  const now = new Date();
+  const stamp = now.toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const workDir = path.join(app.getPath('temp'), `transcriptor-report-${stamp}`);
+  fs.mkdirSync(workDir, { recursive: true });
+
+  const info = {
+    generatedAt: now.toISOString(),
+    приложение: {
+      версия: APP_VERSION,
+      вариант: buildVariant(),
+      установленная: IS_PROD,
+      путь: APP_PATH,
+      ресурсы: RESOURCES,
+    },
+    среда: {
+      electron: process.versions.electron,
+      chrome: process.versions.chrome,
+      node: process.versions.node,
+      windows: `${os.release()} (${os.version ? os.version() : ''})`,
+      архитектура: process.arch,
+      процессоров: os.cpus()?.length,
+      модель_процессора: os.cpus()?.[0]?.model,
+      память_ГБ: Number((os.totalmem() / 1024 ** 3).toFixed(1)),
+      свободно_памяти_ГБ: Number((os.freemem() / 1024 ** 3).toFixed(1)),
+      видеокарта: gpuDescription(),
+    },
+    данные: { папка: app.getPath('userData'), лог: logFile },
+    настройки: publicUserConfig(),
+    обновление: currentUpdateState(),
+    backend: await fetchLocalJson('http://127.0.0.1:3000/health'),
+    распознавание: await fetchLocalJson('http://127.0.0.1:3000/api/transcribe/health'),
+  };
+
+  fs.writeFileSync(path.join(workDir, 'info.json'), JSON.stringify(info, null, 2), 'utf8');
+  fs.writeFileSync(path.join(workDir, 'app.log'), readTail(logFile, 2 * 1024 * 1024), 'utf8');
+
+  const zipName = `Транскрибатор-отчёт-${stamp.slice(0, 16).replace('T', '-')}.zip`;
+  const zipPath = path.join(app.getPath('downloads'), zipName);
+  execFileSync('tar.exe', ['-a', '-c', '-f', zipPath, '-C', workDir, '.'], { timeout: 120000, windowsHide: true });
+  try { fs.rmSync(workDir, { recursive: true, force: true }); } catch (e) {}
+  log(`Диагностика сохранена: ${zipPath}`);
+  return zipPath;
+}
+
 app.whenReady().then(() => {
-  log('app ready');
+  log(`app ready. Версия ${APP_VERSION}`);
   startGigaAmService();
   startBackend();
   startTelegramBot();
   createWindow();
-
-  // Автообновление включается явно: устаревшие релизы не должны
-  // автоматически заменять локальную GigaAM-сборку.
-  if (IS_PROD && loadEnvVar('ENABLE_AUTO_UPDATE') === 'true') {
-    autoUpdater.logger = { info: log, warn: log, error: log, debug: () => {} };
-    autoUpdater.autoDownload = true;
-    autoUpdater.autoInstallOnAppQuit = true;
-
-    autoUpdater.on('update-available', (info) => {
-      log(`[Updater] Доступна версия ${info.version}`);
-      if (mainWindow) mainWindow.webContents.send('update-available', { version: info.version });
-    });
-
-    autoUpdater.on('update-downloaded', (info) => {
-      log(`[Updater] Версия ${info.version} скачана`);
-      if (mainWindow) mainWindow.webContents.send('update-downloaded', { version: info.version });
-    });
-
-    autoUpdater.on('error', (e) => log(`[Updater] Ошибка: ${e.message}`));
-
-    // Проверяем через 5 секунд после старта, потом каждые 4 часа
-    setTimeout(() => autoUpdater.checkForUpdates().catch(() => {}), 5000);
-    setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 4 * 60 * 60 * 1000);
-  } else if (IS_PROD) {
-    log('ℹ️ Автообновление отключено для локальной GigaAM-сборки');
-  }
+  initAutoUpdater();
 }).catch(err => log(`❌ app.whenReady error: ${err.message}`));
 
 function killProcess(proc) {
@@ -402,7 +577,42 @@ app.on('before-quit', () => {
 process.on('uncaughtException', err => log(`❌ uncaughtException: ${err.message}\n${err.stack}`));
 
 ipcMain.handle('get-bot-username', () => botUsername);
-ipcMain.handle('install-update', () => autoUpdater.quitAndInstall());
+
+function buildVariant() {
+  try {
+    const pkg = require(path.join(app.getAppPath(), 'package.json'));
+    return pkg.buildVariant === 'cpu' ? 'cpu' : 'gpu';
+  } catch (e) {
+    return 'gpu';
+  }
+}
+
+ipcMain.handle('get-app-info', () => ({
+  version: APP_VERSION,
+  variant: buildVariant(),
+  packaged: IS_PROD,
+  logFile,
+  userData: app.getPath('userData'),
+  update: currentUpdateState(),
+}));
+
+ipcMain.handle('check-for-updates', () => checkForUpdatesManually());
+
+ipcMain.handle('install-update', () => {
+  if (updateState.status !== 'ready') {
+    throw new Error('Обновление ещё не скачано');
+  }
+  log('[Updater] Перезапуск для установки обновления');
+  setImmediate(() => autoUpdater.quitAndInstall(false, true));
+  return true;
+});
+
+ipcMain.handle('save-diagnostics', () => saveDiagnostics());
+
+ipcMain.handle('open-log-folder', () => {
+  shell.showItemInFolder(logFile);
+  return logFile;
+});
 
 ipcMain.handle('get-app-config', () => publicUserConfig());
 

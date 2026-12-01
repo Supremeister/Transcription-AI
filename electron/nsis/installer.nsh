@@ -1,5 +1,6 @@
-; Запускаем setup.bat после установки файлов
+; Дополнительные действия установщика.
+; setup.bat здесь намеренно не запускается: сервис распознавания поставляется
+; собранным (resources\gigaam_service), Python и pip на компьютере пользователя
+; не нужны. Скрипт setup.bat остаётся только для машины разработчика.
 !macro customInstall
-  SetOutPath "$INSTDIR\resources"
-  ExecWait '"$SYSDIR\cmd.exe" /c ""$INSTDIR\resources\setup.bat""'
 !macroend

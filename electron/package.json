@@ -1,6 +1,6 @@
 {
   "name": "transcriptor",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Локальный транскрибатор на GigaAM v3 RNNT",
   "author": "Supremeister",
   "repository": {
@@ -62,10 +62,6 @@
       {
         "from": "../telegram_bot.py",
         "to": "telegram_bot.py"
-      },
-      {
-        "from": "../setup.bat",
-        "to": "setup.bat"
       }
     ],
     "win": {
@@ -81,7 +77,7 @@
     },
     "nsis": {
       "oneClick": false,
-      "perMachine": true,
+      "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "allowElevation": true,
       "installerIcon": "resources/icon.ico",
@@ -90,7 +86,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Транскрибатор",
-      "artifactName": "Транскрибатор-Setup-${version}.exe",
+      "artifactName": "Transcriptor-Setup-${version}.exe",
       "deleteAppDataOnUninstall": false,
       "include": "nsis/installer.nsh"
     },

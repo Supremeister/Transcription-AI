@@ -62,6 +62,18 @@ const formatTimestamp = (seconds, precise = false) => {
     : `${String(minutes).padStart(2, '0')}:${secondsLabel}`;
 };
 
+const formatDuration = (seconds) => {
+  const value = Number(seconds);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  const totalSeconds = Math.round(value);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const secs = totalSeconds % 60;
+  return hours > 0
+    ? `${hours} ч ${String(minutes).padStart(2, '0')} мин`
+    : `${minutes}:${String(secs).padStart(2, '0')}`;
+};
+
 const getSegmentTimeLabel = (segment) => {
   const startValue = Number(segment?.start);
   const endValue = Number(segment?.end);
@@ -99,6 +111,7 @@ function App() {
   const [transcript, setTranscript] = useState('');
   const [segments, setSegments] = useState([]); // speaker diarization blocks
   const [overlaps, setOverlaps] = useState([]);
+  const [transcriptionMeta, setTranscriptionMeta] = useState(null);
   const [diarizationNotice, setDiarizationNotice] = useState('');
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
@@ -141,6 +154,13 @@ function App() {
   const [appConfig, setAppConfig] = useState(null);
   const [configSaving, setConfigSaving] = useState(false);
   const [configError, setConfigError] = useState('');
+  const [appInfo, setAppInfo] = useState(null);
+  const [updateState, setUpdateState] = useState(null);
+  const [updateError, setUpdateError] = useState('');
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [diagBusy, setDiagBusy] = useState(false);
+  const [diagPath, setDiagPath] = useState('');
+  const [diagError, setDiagError] = useState('');
 
   // API настройки
   const [showApiSettings, setShowApiSettings] = useState(false);
@@ -297,7 +317,54 @@ function App() {
     if (window.electronAPI?.onUpdateDownloaded) {
       window.electronAPI.onUpdateDownloaded(info => setUpdateReady(info));
     }
+    if (window.electronAPI?.getAppInfo) {
+      window.electronAPI.getAppInfo().then(info => setAppInfo(info)).catch(() => {});
+    }
+    if (window.electronAPI?.onUpdateState) {
+      window.electronAPI.onUpdateState(state => {
+        setUpdateState(state);
+        if (state?.status !== 'error') setUpdateError('');
+      });
+    }
   }, []);
+
+  const checkUpdates = async () => {
+    setCheckingUpdates(true);
+    setUpdateError('');
+    try {
+      const state = await window.electronAPI.checkForUpdates();
+      setUpdateState(state);
+    } catch (error) {
+      setUpdateError(error.message || String(error));
+    } finally {
+      setCheckingUpdates(false);
+    }
+  };
+
+  const makeReport = async () => {
+    setDiagBusy(true);
+    setDiagError('');
+    setDiagPath('');
+    try {
+      const savedPath = await window.electronAPI.saveDiagnostics();
+      setDiagPath(savedPath);
+    } catch (error) {
+      setDiagError(error.message || String(error));
+    } finally {
+      setDiagBusy(false);
+    }
+  };
+
+  const skipAiOnboarding = async () => {
+    try {
+      const saved = await window.electronAPI.saveAppConfig({ aiMode: 'none', onboardingComplete: true });
+      setAppConfig(saved);
+      setShowAiOnboarding(false);
+      setShowApiSettings(false);
+    } catch (error) {
+      setConfigError(error.message || String(error));
+    }
+  };
 
   useEffect(() => {
     const checkHealth = async () => {
@@ -419,9 +486,7 @@ function App() {
           history: history.length ? history : undefined,
           preferredProject: contextProject || undefined,
           sourceFilename: audioFile?.name || undefined,
-          speakersCount: segments.length > 0
-            ? new Set(segments.map(segment => segment.speaker).filter(Boolean)).size
-            : undefined,
+          speakersCount: uniqueSpeakers.length || undefined,
         })
       });
       const data = await response.json();
@@ -478,6 +543,7 @@ function App() {
     setTranscript('');
     setSegments([]);
     setOverlaps([]);
+    setTranscriptionMeta(null);
     setDiarizationNotice('');
     setElapsed(0);
     setStatus('Загружаем файл...');
@@ -521,6 +587,13 @@ function App() {
           setTranscript(data.transcript);
           setSegments(data.segments || []);
           setOverlaps(data.overlaps || []);
+          setTranscriptionMeta({
+            speakersCount: data.speakers_count ?? data.speaker_count ?? null,
+            durationSeconds: data.duration_seconds ?? null,
+            language: data.language || null,
+            confidence: data.confidence?.value ?? null,
+            confidenceMethod: data.confidence?.method || null,
+          });
           if (data.diarized) {
             setDiarizationNotice('');
           } else if (data.diarization_error) {
@@ -720,7 +793,24 @@ function App() {
     </svg>
   );
 
-  const uniqueSpeakers = [...new Set(segments.map(segment => segment.speaker).filter(Boolean))];
+  const UNKNOWN_SPEAKER = 'Автор не определён';
+  const uniqueSpeakers = [
+    ...new Set(
+      segments
+        .map(segment => segment.speaker)
+        .filter(speaker => speaker && speaker !== UNKNOWN_SPEAKER)
+    ),
+  ];
+  const metadataSpeakers = Number.isFinite(Number(transcriptionMeta?.speakersCount))
+    ? Number(transcriptionMeta.speakersCount)
+    : null;
+  const speakersTotal = metadataSpeakers ?? uniqueSpeakers.length;
+  const unknownSpeakerCount = segments.filter(segment => segment.speaker === UNKNOWN_SPEAKER).length;
+  const transcriptionDuration = formatDuration(transcriptionMeta?.durationSeconds);
+  const transcriptionConfidence = Number(transcriptionMeta?.confidence);
+  const confidenceLabel = Number.isFinite(transcriptionConfidence)
+    ? `${Math.round(transcriptionConfidence * 100)}%`
+    : null;
   const meaningfulOverlapCount = segments.filter(segment => segment.has_overlap).length;
   const asrDisplayName = asrModel === 'GigaAM-v3-RNNT'
     ? 'GigaAM v3 RNNT'
@@ -817,7 +907,7 @@ function App() {
               className="ml-4 px-4 py-1.5 rounded-lg font-semibold text-sm"
               style={{ background: '#6ee7a8', color: '#0c3b26' }}
             >
-              Установить и перезапустить
+              Обновить и перезапустить
             </button>
           </div>
         )}
@@ -1000,9 +1090,29 @@ function App() {
           <div className="bg-white rounded-xl shadow-lg p-8 mb-6">
             <h2 className="text-xl font-bold mb-4 text-gray-800">
               📄 Транскрипция
-              {uniqueSpeakers.length > 0 && (
+              {speakersTotal > 0 && (
                 <span className="ml-2 text-xs font-normal px-2 py-0.5 rounded-full" style={{ background: '#eaf3ee', color: '#0c3b26' }}>
-                  👥 {uniqueSpeakers.length} спикеров
+                  👥 {speakersTotal} спикеров
+                </span>
+              )}
+              {transcriptionDuration && (
+                <span className="ml-2 text-xs font-normal px-2 py-0.5 rounded-full" style={{ background: '#eef2ff', color: '#3730a3' }}>
+                  ⏱ {transcriptionDuration}
+                </span>
+              )}
+              {transcriptionMeta?.language && (
+                <span className="ml-2 text-xs font-normal px-2 py-0.5 rounded-full" style={{ background: '#f3f4f6', color: '#374151' }}>
+                  🌐 {transcriptionMeta.language}
+                </span>
+              )}
+              {confidenceLabel && (
+                <span className="ml-2 text-xs font-normal px-2 py-0.5 rounded-full" style={{ background: '#ecfdf5', color: '#166534' }}>
+                  🎯 {confidenceLabel}
+                </span>
+              )}
+              {unknownSpeakerCount > 0 && (
+                <span className="ml-2 text-xs font-normal px-2 py-0.5 rounded-full" style={{ background: '#fef2f2', color: '#991b1b' }}>
+                  ❓ Автор не определён: {unknownSpeakerCount}
                 </span>
               )}
               {meaningfulOverlapCount > 0 && (
@@ -1039,9 +1149,13 @@ function App() {
             {segments.length > 0 ? (
               <div className="space-y-3">
                 {segments.map((seg, i) => {
+                  const isUnknownSpeaker = seg.speaker === UNKNOWN_SPEAKER;
                   const speakerIndex = Math.max(0, uniqueSpeakers.indexOf(seg.speaker));
-                  const speakerStyle = SPEAKER_STYLES[speakerIndex % SPEAKER_STYLES.length];
+                  const speakerStyle = isUnknownSpeaker
+                    ? { block: 'border-gray-200 bg-gray-50', label: 'text-gray-500', text: 'text-gray-700' }
+                    : SPEAKER_STYLES[speakerIndex % SPEAKER_STYLES.length];
                   const timeLabel = getSegmentTimeLabel(seg);
+                  const confidenceValue = Number(seg.confidence);
                   return (
                     <div
                       key={i}
@@ -1050,6 +1164,16 @@ function App() {
                       <div className="flex items-center justify-between gap-3 mb-1">
                         <div className={`text-xs font-semibold ${speakerStyle.label}`}>
                           {seg.speaker || 'Речь'}
+                          {isUnknownSpeaker && seg.speaker_original && (
+                            <span className="ml-2 font-normal text-gray-400">
+                              (было: {seg.speaker_original}, голоса перекрываются)
+                            </span>
+                          )}
+                          {Number.isFinite(confidenceValue) && (
+                            <span className="ml-2 font-normal text-gray-400">
+                              {Math.round(confidenceValue * 100)}%
+                            </span>
+                          )}
                           {seg.has_overlap && (
                             <span className="ml-2 px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-medium">
                               ⚠ заметное наложение
@@ -1421,9 +1545,18 @@ function App() {
             </div>
 
             {showAiOnboarding && (
-              <p className="text-sm text-gray-600 mb-5">
-                Выберите собственного AI-агента. В установщике нет ключей и авторизации разработчика.
-              </p>
+              <div className="mb-5">
+                <p className="text-sm text-gray-600 mb-2">
+                  AI-анализ необязателен: распознавание работает без него. Если он нужен, выберите агента ниже.
+                </p>
+                <button
+                  type="button"
+                  onClick={skipAiOnboarding}
+                  className="text-sm px-3 py-1.5 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50"
+                >
+                  Продолжить без AI
+                </button>
+              </div>
             )}
 
             {/* Диаризация спикеров */}
@@ -1602,6 +1735,50 @@ function App() {
                 {configSaving ? 'Сохраняем...' : aiModeDraft === 'pi' ? 'Сохранить и открыть вход в Pi' : 'Сохранить сторонний API'}
               </button>
             </div>
+
+            {!showAiOnboarding && (
+              <div className="mb-2 border-t pt-5">
+                <h4 className="font-semibold text-gray-700 mb-2">🔄 Обновления и поддержка</h4>
+                <p className="text-xs text-gray-500 mb-3">
+                  Версия {appInfo?.version || '—'} · сборка {appInfo?.variant === 'cpu' ? 'CPU' : 'GPU'} · обновления скачиваются сами, установка — по кнопке.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={checkUpdates}
+                    disabled={checkingUpdates}
+                    className="text-xs px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    {checkingUpdates ? 'Проверяем...' : 'Проверить обновления'}
+                  </button>
+                  <button
+                    onClick={makeReport}
+                    disabled={diagBusy}
+                    className="text-xs px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    {diagBusy ? 'Собираем отчёт...' : 'Отчёт о проблеме'}
+                  </button>
+                  <button
+                    onClick={() => window.electronAPI?.openLogFolder?.()}
+                    className="text-xs px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 hover:bg-gray-50"
+                  >
+                    Папка логов
+                  </button>
+                </div>
+                {updateState?.status === 'uptodate' && (
+                  <p className="text-xs text-emerald-700 mt-2">Установлена последняя версия.</p>
+                )}
+                {updateState?.status === 'disabled' && (
+                  <p className="text-xs text-gray-500 mt-2">Автообновление отключено в этой сборке.</p>
+                )}
+                {updateError && <p className="text-xs text-red-600 mt-2">{updateError}</p>}
+                {diagPath && (
+                  <p className="text-xs text-emerald-700 mt-2 break-all">
+                    Отчёт сохранён: {diagPath}
+                  </p>
+                )}
+                {diagError && <p className="text-xs text-red-600 mt-2">{diagError}</p>}
+              </div>
+            )}
 
             {!showAiOnboarding && <div className="flex justify-end">
               <button onClick={() => setShowApiSettings(false)} className="px-4 py-2 text-sm text-white rounded-lg font-medium" style={{ background: '#0c3b26' }}>

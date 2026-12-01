@@ -16,7 +16,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onUpdateDownloaded: (callback) => {
     ipcRenderer.on('update-downloaded', (_, info) => callback(info));
   },
+  onUpdateState: (callback) => {
+    ipcRenderer.on('update-state', (_, state) => callback(state));
+  },
+  getAppInfo: () => ipcRenderer.invoke('get-app-info'),
+  checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
   installUpdate: () => ipcRenderer.invoke('install-update'),
+  saveDiagnostics: () => ipcRenderer.invoke('save-diagnostics'),
+  openLogFolder: () => ipcRenderer.invoke('open-log-folder'),
   getAppConfig: () => ipcRenderer.invoke('get-app-config'),
   saveAppConfig: (config) => ipcRenderer.invoke('save-app-config', config),
   openPiLogin: () => ipcRenderer.invoke('open-pi-login'),
