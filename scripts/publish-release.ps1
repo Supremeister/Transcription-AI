@@ -147,7 +147,7 @@ $assets += $manifestPath
 # --- 6. Релиз ---------------------------------------------------------------
 if ($Notes -eq '') { $Notes = "Версия $version" }
 $notesFile = Join-Path $env:TEMP "transcriptor-release-$version.md"
-@"
+$notesText = @"
 Версия $version.
 
 **Как скачать:** запустите [тестер]($baseUrl/Transcriptor-Tester.exe) — он проверит видеокарту и предложит подходящую сборку.
@@ -158,9 +158,12 @@ $notesFile = Join-Path $env:TEMP "transcriptor-release-$version.md"
 | CPU | любая машина, без видеокарты | $($sizes['cpu']) МБ |
 
 $Notes
-"@ | Set-Content -Path $notesFile -Encoding utf8
+"@
+[System.IO.File]::WriteAllText($notesFile, $notesText, (New-Object System.Text.UTF8Encoding($false)))
 
 $ghArgs = @('release', 'create', $tag, '--title', "Транскрибатор $version", '--notes-file', $notesFile)
+$commit = (& git rev-parse HEAD).Trim()
+$ghArgs += @('--target', $commit)
 if ($Draft) { $ghArgs += '--draft' }
 $ghArgs += $assets
 $ghArgs += $tester
