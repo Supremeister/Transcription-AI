@@ -70,24 +70,35 @@ if (-not $SkipFrontend) {
   if ($LASTEXITCODE -ne 0) { Fail 'сборка frontend завершилась с ошибкой' }
 }
 
-# --- 3. Два установщика -----------------------------------------------------
+# --- 3. Два установщика (параллельно, в отдельных папках) -------------------
 $env:CSC_IDENTITY_AUTO_DISCOVERY = 'false'
 $builds = @(
   @{ variant = 'gpu'; name = 'Transcriptor-GPU-Setup'; yml = 'latest.yml' },
   @{ variant = 'cpu'; name = 'Transcriptor-CPU-Setup'; yml = 'cpu.yml' }
 )
 
+$helper = Join-Path $root 'scripts\build-variant.ps1'
+$buildJobs = @()
 foreach ($build in $builds) {
-  $env:BUILD_VARIANT = $build.variant
-  Write-Host ("Собираем {0} (долго)..." -f $build.variant.ToUpper()) -ForegroundColor Cyan
-  Push-Location (Join-Path $root 'electron')
-  try {
-    & npx electron-builder --config electron-builder.config.js --win --x64 --publish never | Out-Host
-    $code = $LASTEXITCODE
-  } finally {
-    Pop-Location
+  $outDir = Join-Path (Join-Path $root 'dist-exe') ("build-" + $build.variant)
+  if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
+  Write-Host ("Собираем {0}..." -f $build.variant.ToUpper()) -ForegroundColor Cyan
+  $proc = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList @(
+    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $helper,
+    '-Variant', $build.variant, '-OutDir', $outDir, '-Root', $root
+  )
+  $buildJobs += [pscustomobject]@{ Build = $build; Proc = $proc; OutDir = $outDir }
+}
+
+foreach ($job in $buildJobs) {
+  $job.Proc.WaitForExit()
+  if ($job.Proc.ExitCode -ne 0) {
+    Fail "electron-builder ($($job.Build.variant)) завершился с ошибкой (код $($job.Proc.ExitCode))"
   }
-  if ($code -ne 0) { Fail "electron-builder ($($build.variant)) завершился с ошибкой" }
+  Get-ChildItem $job.OutDir -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -match '^Transcriptor-(GPU|CPU)-Setup\.exe(\.blockmap)?$|^(latest|cpu)\.yml$' } |
+    Copy-Item -Destination (Join-Path $root 'dist-exe') -Force
+  Remove-Item $job.OutDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 # --- 4. Файлы и лимит размера ----------------------------------------------
@@ -96,7 +107,7 @@ $assets = @()
 $sizes = @{}
 
 foreach ($build in $builds) {
-  $setup = Join-Path $out ("{0}-{1}.exe" -f $build.name, $version)
+  $setup = Join-Path $out ("{0}.exe" -f $build.name)
   $blockmap = "$setup.blockmap"
   $yml = Join-Path $out $build.yml
   foreach ($file in @($setup, $blockmap, $yml)) {
@@ -117,7 +128,7 @@ foreach ($build in $builds) {
 # --- 5. Постоянные имена и манифест для тестера -----------------------------
 $unsigned = @()
 foreach ($build in $builds) {
-  $setup = Join-Path $out ("{0}-{1}.exe" -f $build.name, $version)
+  $setup = Join-Path $out ("{0}.exe" -f $build.name)
   $sig = Get-AuthenticodeSignature $setup
   if ($sig.Status -ne 'Valid') { $unsigned += $build.variant }
 }
@@ -128,11 +139,8 @@ if ($unsigned.Count -gt 0) {
 
 $stable = @{}
 foreach ($build in $builds) {
-  $setup = Join-Path $out ("{0}-{1}.exe" -f $build.name, $version)
-  $stablePath = Join-Path $out ("{0}-Latest.exe" -f $build.name)
-  Copy-Item $setup $stablePath -Force
-  $stable[$build.variant] = $stablePath
-  $assets += $stablePath
+  # Имя установщика постоянное (без версии), поэтому отдельные копии не нужны.
+  $stable[$build.variant] = Join-Path $out ("{0}.exe" -f $build.name)
 }
 
 $baseUrl = 'https://github.com/Supremeister/Transcription-AI/releases/latest/download'

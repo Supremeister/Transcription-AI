@@ -36,9 +36,11 @@ build.publish = {
 
 build.nsis = {
   ...build.nsis,
+  // Имя без версии: обновляется тот же файл, не нужно загружать две копии
+  // (версия внутри установщика и в latest.yml / cpu.yml).
   artifactName: isCpu
-    ? 'Transcriptor-CPU-Setup-${version}.exe'
-    : 'Transcriptor-GPU-Setup-${version}.exe',
+    ? 'Transcriptor-CPU-Setup.exe'
+    : 'Transcriptor-GPU-Setup.exe',
 };
 
 module.exports = build;

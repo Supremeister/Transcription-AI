@@ -134,8 +134,8 @@ public class Manifest
 public class TesterForm : Form
 {
     public const string ManifestUrl = "https://github.com/Supremeister/Transcription-AI/releases/latest/download/variants.json";
-    public const string GpuFallback = "https://github.com/Supremeister/Transcription-AI/releases/latest/download/Transcriptor-GPU-Setup-Latest.exe";
-    public const string CpuFallback = "https://github.com/Supremeister/Transcription-AI/releases/latest/download/Transcriptor-CPU-Setup-Latest.exe";
+    public const string GpuFallback = "https://github.com/Supremeister/Transcription-AI/releases/latest/download/Transcriptor-GPU-Setup.exe";
+    public const string CpuFallback = "https://github.com/Supremeister/Transcription-AI/releases/latest/download/Transcriptor-CPU-Setup.exe";
 
     readonly Color Green = Color.FromArgb(12, 59, 38);
     readonly Color Light = Color.FromArgb(234, 243, 238);

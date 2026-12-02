@@ -46,6 +46,21 @@ function log(msg) {
 
 rotateLog();
 
+// Временные загруженные файлы: если приложение закрыли во время транскрибации,
+// файл остаётся на диске — подчищаем всё старше суток при запуске.
+function cleanupOldUploads() {
+  try {
+    const dir = path.join(app.getPath('userData'), 'data', 'uploads');
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    for (const name of fs.readdirSync(dir)) {
+      const full = path.join(dir, name);
+      try {
+        if (fs.statSync(full).mtimeMs < cutoff) fs.unlinkSync(full);
+      } catch (e) {}
+    }
+  } catch (e) {}
+}
+
 log(`Запуск. IS_PROD=${IS_PROD}`);
 log(`APP_PATH=${APP_PATH}`);
 log(`RESOURCES=${RESOURCES}`);
@@ -391,7 +406,9 @@ function initAutoUpdater() {
       debug: () => {},
     };
     autoUpdater.autoDownload = true;
-    autoUpdater.autoInstallOnAppQuit = true;
+    // Установку запускает только пользователь кнопкой: без согласия приложение
+    // не должно подменять себя при закрытии.
+    autoUpdater.autoInstallOnAppQuit = false;
     autoUpdater.allowPrerelease = false;
 
     autoUpdater.on('checking-for-update', () => setUpdateState({ status: 'checking', error: null }));
@@ -581,6 +598,7 @@ async function saveDiagnostics() {
 
 app.whenReady().then(() => {
   log(`app ready. Версия ${APP_VERSION}`);
+  cleanupOldUploads();
   startGigaAmService();
   startBackend();
   startTelegramBot();

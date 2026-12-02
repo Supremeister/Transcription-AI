@@ -1,4 +1,4 @@
-﻿# Установка Транскрибатора
+# Установка Транскрибатора
 
 ## Для пользователя установщика
 
@@ -8,8 +8,8 @@
 
 | Сборка | Когда подходит | Размер |
 |--------|----------------|--------|
-| [GPU](https://github.com/Supremeister/Transcription-AI/releases/latest/download/Transcriptor-GPU-Setup-Latest.exe) | есть NVIDIA GeForce с драйвером, ~12 ГБ свободно | ≈1,9 ГБ |
-| [CPU](https://github.com/Supremeister/Transcription-AI/releases/latest/download/Transcriptor-CPU-Setup-Latest.exe) | любая машина, в том числе без видеокарты | меньше, но медленнее |
+| [GPU](https://github.com/Supremeister/Transcription-AI/releases/latest/download/Transcriptor-GPU-Setup.exe) | есть NVIDIA GeForce с драйвером, ~12 ГБ свободно | ≈1,9 ГБ |
+| [CPU](https://github.com/Supremeister/Transcription-AI/releases/latest/download/Transcriptor-CPU-Setup.exe) | любая машина, в том числе без видеокарты | меньше, но медленнее |
 
 Права администратора не нужны, Python и Node.js — тоже: сервис распознавания и все библиотеки уже внутри.
 

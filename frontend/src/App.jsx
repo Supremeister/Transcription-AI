@@ -1857,15 +1857,20 @@ function App() {
                   }
                   if (status === 'ready') {
                     return (
-                      <div className="flex items-center gap-3 mt-2">
-                        <p className="text-xs text-emerald-700">Версия {updateState.version} скачана.</p>
-                        <button
-                          onClick={() => window.electronAPI?.installUpdate()}
-                          className="text-xs px-3 py-1.5 rounded-lg font-semibold"
-                          style={{ background: '#0c3b26', color: '#fff' }}
-                        >
-                          Обновить и перезапустить
-                        </button>
+                      <div className="mt-2">
+                        <div className="flex items-center gap-3">
+                          <p className="text-xs text-emerald-700">Версия {updateState.version} скачана.</p>
+                          <button
+                            onClick={() => window.electronAPI?.installUpdate()}
+                            className="text-xs px-3 py-1.5 rounded-lg font-semibold"
+                            style={{ background: '#0c3b26', color: '#fff' }}
+                          >
+                            Обновить и перезапустить
+                          </button>
+                        </div>
+                        <p className="text-xs text-gray-500 mt-1">
+                          Установка заменит файлы приложения и перезапустит его — примерно минута. Без вашего нажатия ничего не установится.
+                        </p>
                       </div>
                     );
                   }

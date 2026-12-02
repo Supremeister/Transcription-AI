@@ -66,6 +66,148 @@ CPU_DEVICE = "cpu"
 MIN_OVERLAP_DURATION = 0.45
 MIN_UTTERANCE_OVERLAP_SECONDS = 0.5
 MIN_UTTERANCE_OVERLAP_RATIO = 0.08
+MAX_UTTERANCE_SECONDS = 9.0
+UTTERANCE_PAUSE_SECONDS = 0.3
+SENTENCE_PAUSE_SECONDS = 1.4
+MAX_ATTRIBUTED_OVERLAP_SECONDS = 0.5
+UNKNOWN_SPEAKER_LABEL = "Автор не определён"
+
+# ─── Словарь предметной области ──────────────────────────────────────────────
+# GigaAM-v3 RNNT (ревизия 559d88d) не поддерживает горячие слова и подсказки:
+# transcribe() и transcribe_longform() не принимают prompt/context/hotwords
+# (site-packages/gigaam/model.py:127 и :196). Поэтому термины восстанавливаются
+# пост-коррекцией по словарю ниже.
+DOMAIN_STEM_CASING: tuple[tuple[str, str], ...] = (
+    ("крлс", "КРЛС"),
+    ("крс", "КРЛС"),
+    ("битрикс24", "Битрикс24"),
+    ("битрикс", "Битрикс"),
+    ("вячеслав", "Вячеслав"),
+    ("лда", "ЛДА"),
+)
+DOMAIN_WORD_FIXES: dict[str, str] = {
+    "артифакт": "артефакт",
+    "артефак": "артефакт",
+    "сушность": "сущность",
+    "сушности": "сущности",
+    "сушностей": "сущностей",
+    "дикомпозиция": "декомпозиция",
+    "декомпозицыя": "декомпозиция",
+}
+DOMAIN_PHRASES: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("эль", "дэ", "а", "360"), "ЛДА 360"),
+    (("эль", "дэ", "а"), "ЛДА"),
+    (("лда", "360"), "ЛДА 360"),
+    (("при", "распивке"), "при разборе"),
+    (("при", "распивку"), "при разборе"),
+)
+DOMAIN_PROTECTED_SUFFIXES = "аеиоуыэюяйьъ"
+
+# ─── Числа прописью → цифры ──────────────────────────────────────────────────
+NUMERAL_UNITS: dict[str, int] = {
+    "ноль": 0,
+    "нуль": 0,
+    "один": 1,
+    "одна": 1,
+    "одно": 1,
+    "два": 2,
+    "две": 2,
+    "три": 3,
+    "четыре": 4,
+    "пять": 5,
+    "шесть": 6,
+    "семь": 7,
+    "восемь": 8,
+    "девять": 9,
+}
+NUMERAL_TEENS: dict[str, int] = {
+    "десять": 10,
+    "одиннадцать": 11,
+    "двенадцать": 12,
+    "тринадцать": 13,
+    "четырнадцать": 14,
+    "пятнадцать": 15,
+    "шестнадцать": 16,
+    "семнадцать": 17,
+    "восемнадцать": 18,
+    "девятнадцать": 19,
+}
+NUMERAL_TENS: dict[str, int] = {
+    "двадцать": 20,
+    "тридцать": 30,
+    "сорок": 40,
+    "пятьдесят": 50,
+    "шестьдесят": 60,
+    "семьдесят": 70,
+    "восемьдесят": 80,
+    "девяносто": 90,
+}
+NUMERAL_HUNDREDS: dict[str, int] = {
+    "сто": 100,
+    "двести": 200,
+    "триста": 300,
+    "четыреста": 400,
+    "пятьсот": 500,
+    "шестьсот": 600,
+    "семьсот": 700,
+    "восемьсот": 800,
+    "девятьсот": 900,
+}
+NUMERAL_THOUSANDS: dict[str, int] = {
+    "тысяча": 1000,
+    "тысячи": 1000,
+    "тысяч": 1000,
+}
+NUMERAL_DECIMAL_MARKERS = {"целая", "целых", "целое", "запятая", "точка"}
+NUMERAL_FRACTION_ORDINALS: dict[str, int] = {
+    "десятая": 10,
+    "десятых": 10,
+    "десятые": 10,
+    "сотая": 100,
+    "сотых": 100,
+    "сотые": 100,
+}
+NUMERAL_TOKENS = (
+    set(NUMERAL_UNITS)
+    | set(NUMERAL_TEENS)
+    | set(NUMERAL_TENS)
+    | set(NUMERAL_HUNDREDS)
+    | set(NUMERAL_THOUSANDS)
+)
+NUMBER_UNIT_NOUN_STEMS = (
+    "процент",
+    "рубл",
+    "тысяч",
+    "миллион",
+    "миллиард",
+    "минут",
+    "час",
+    "день",
+    "дня",
+    "дней",
+    "недел",
+    "месяц",
+    "лет",
+    "год",
+    "года",
+    "человек",
+    "раз",
+    "раза",
+    "штук",
+    "метр",
+    "километр",
+    "балл",
+    "задач",
+    "сегмент",
+    "слайд",
+    "страниц",
+    "шаг",
+    "пункт",
+    "этап",
+    "уровн",
+    "процент",
+)
+SENTENCE_ENDINGS = (".", "?", "!", "…")
 
 MODEL_LOCK = threading.Lock()
 ASR_MODEL: Any = None
@@ -77,6 +219,12 @@ ACCELERATION_DEVICE = CPU_DEVICE
 MODEL_LOAD_ERROR: str | None = None
 PUNCTUATION_LOAD_ERROR: str | None = None
 DIARIZATION_LOAD_ERROR: str | None = None
+
+# Оценка уверенности: пары (абсолютное время токена, вероятность токена).
+ASR_TOKEN_CONFIDENCE: list[tuple[float, float]] = []
+ASR_BOUNDARIES: list[tuple[float, float]] = []
+ASR_DECODE_CURSOR = 0
+CONFIDENCE_ERROR: str | None = None
 
 
 def _speaker_options(mode: str | None) -> dict[str, int]:
@@ -98,6 +246,9 @@ def _safe_longform_segmenter(
     device: Any = None,
 ) -> tuple[list[Any], list[tuple[float, float]]]:
     """GigaAM long-form VAD that bypasses broken TorchCodec on Windows."""
+    global ASR_BOUNDARIES
+    global ASR_DECODE_CURSOR
+
     import gigaam
     import gigaam.vad_utils as vad_utils
 
@@ -143,6 +294,8 @@ def _safe_longform_segmenter(
     if current_start is not None:
         append_range(current_start, current_end)
 
+    ASR_BOUNDARIES = list(boundaries)
+    ASR_DECODE_CURSOR = 0
     return segments, boundaries
 
 
@@ -174,6 +327,73 @@ def _move_gigaam_vad_to_cpu() -> None:
         print(f"Could not move GigaAM VAD to CPU: {exc}", flush=True)
 
 
+GIGAAM_CDN_BASE = "https://cdn.chatwm.opensmodel.sberdevices.ru/GigaAM"
+
+
+def _remote_size(url: str) -> int | None:
+    try:
+        import urllib.request
+
+        request = urllib.request.Request(url, method="HEAD")
+        with urllib.request.urlopen(request, timeout=30) as response:
+            length = response.headers.get("Content-Length")
+            return int(length) if length else None
+    except Exception:
+        return None
+
+
+def _download_checkpoint(url: str, path: str, expected: int | None) -> None:
+    """Докачивает веса по Range: частично скачанный файл продолжается, битый — перекачивается."""
+    import urllib.request
+
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    for attempt in range(1, 6):
+        size = os.path.getsize(path) if os.path.exists(path) else 0
+        if expected is not None and size == expected:
+            return
+        if expected is not None and size > expected:
+            os.remove(path)
+            size = 0
+        headers = {"Range": f"bytes={size}-"} if size else {}
+        try:
+            request = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(request, timeout=120) as response:
+                status = getattr(response, "status", 200)
+                mode = "ab" if size and status == 206 else "wb"
+                with open(path, mode) as output:
+                    while True:
+                        chunk = response.read(1024 * 512)
+                        if not chunk:
+                            break
+                        output.write(chunk)
+            if expected is None:
+                return
+        except Exception as exc:
+            print(f"Checkpoint download failed (attempt {attempt}): {exc}", flush=True)
+            time.sleep(2)
+    if expected is not None and os.path.exists(path) and os.path.getsize(path) == expected:
+        return
+    raise RuntimeError("Не удалось скачать веса модели распознавания")
+
+
+def _asr_checkpoint_path() -> str:
+    return os.path.join(os.path.expanduser("~/.cache/gigaam"), f"{ASR_MODEL_ID}.ckpt")
+
+
+def _ensure_asr_checkpoint() -> None:
+    url = f"{GIGAAM_CDN_BASE}/{ASR_MODEL_ID}.ckpt"
+    path = _asr_checkpoint_path()
+    expected = _remote_size(url)
+    local = os.path.getsize(path) if os.path.exists(path) else 0
+    if expected is not None and local == expected:
+        return
+    print(
+        f"Downloading {ASR_MODEL_LABEL}: {local} / {expected or '?'} bytes",
+        flush=True,
+    )
+    _download_checkpoint(url, path, expected)
+
+
 def initialize_models() -> None:
     global ASR_MODEL
     global PUNCTUATION_MODEL
@@ -196,13 +416,29 @@ def initialize_models() -> None:
             torch.backends.cudnn.allow_tf32 = True
 
         _install_safe_gigaam_vad()
+        _ensure_asr_checkpoint()
         print(f"Loading {ASR_MODEL_LABEL} on {ACCELERATION_DEVICE}...", flush=True)
-        ASR_MODEL = gigaam.load_model(
-            ASR_MODEL_ID,
-            device=ACCELERATION_DEVICE,
-            fp16_encoder=ACCELERATION_DEVICE == "cuda",
-            use_flash=False,
-        )
+
+        def _load_asr():
+            return gigaam.load_model(
+                ASR_MODEL_ID,
+                device=ACCELERATION_DEVICE,
+                fp16_encoder=ACCELERATION_DEVICE == "cuda",
+                use_flash=False,
+            )
+
+        try:
+            ASR_MODEL = _load_asr()
+        except AssertionError as checksum_error:
+            if "checksum" not in str(checksum_error).lower():
+                raise
+            print("Model checksum failed, re-downloading weights", flush=True)
+            try:
+                os.remove(_asr_checkpoint_path())
+            except OSError:
+                pass
+            _ensure_asr_checkpoint()
+            ASR_MODEL = _load_asr()
         if ACCELERATION_DEVICE == "cuda":
             ASR_MODEL.to(TORCH.device(CPU_DEVICE))
             _release_cuda()
@@ -256,9 +492,18 @@ def initialize_models() -> None:
 
 
 def _run_asr(audio_path: str) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]]]:
+    global ASR_BOUNDARIES
+    global ASR_DECODE_CURSOR
+    global CONFIDENCE_ERROR
+
     if ASR_MODEL is None:
         raise RuntimeError(MODEL_LOAD_ERROR or "GigaAM model is not loaded")
 
+    ASR_TOKEN_CONFIDENCE.clear()
+    ASR_BOUNDARIES = []
+    ASR_DECODE_CURSOR = 0
+    CONFIDENCE_ERROR = None
+    _install_confidence_decoder()
     _move_pipeline(ASR_MODEL, ACCELERATION_DEVICE)
     try:
         result = ASR_MODEL.transcribe_longform(
@@ -434,6 +679,399 @@ def _restore_punctuation(
     return clean_words
 
 
+_LEADING_QUOTES = "«\"'("
+_TRAILING_CHARS = ".,!?;:…»\"')%—–-"
+
+
+def _split_word_token(text: str) -> tuple[str, str, str]:
+    """Split a token into (leading quotes, core, trailing punctuation).
+
+    A dash and a space may follow a word inside one token («слово —»):
+    the space belongs to the suffix so the core stays a clean word.
+    """
+    raw = str(text).rstrip()
+    index = 0
+    while index < len(raw) and raw[index] in _LEADING_QUOTES:
+        index += 1
+    end = len(raw)
+    while end > index and raw[end - 1] in _TRAILING_CHARS:
+        end -= 1
+    segment = raw[index:end]
+    core = segment.strip()
+    if not core:
+        return raw[:index], "", segment + raw[end:]
+    leading = segment[: len(segment) - len(segment.lstrip())]
+    spacer = segment[len(segment.rstrip()) :]
+    return raw[:index] + leading, core, spacer + raw[end:]
+
+
+def _lowercase_word(text: str) -> str:
+    for index, character in enumerate(text):
+        if character.isalpha():
+            return text[:index] + character.lower() + text[index + 1 :]
+    return text
+
+
+def _dictionary_canonical(core: str) -> str | None:
+    """Return the canonical spelling of a domain term, or None."""
+    lowered = core.lower()
+    for stem, canonical in DOMAIN_STEM_CASING:
+        if lowered == stem:
+            return canonical
+        if lowered.startswith(stem):
+            rest = core[len(stem) :]
+            if rest and (
+                rest[0] in DOMAIN_PROTECTED_SUFFIXES
+                or rest[0].isdigit()
+                or rest[0] in "-–"
+            ):
+                return canonical + rest
+    return DOMAIN_WORD_FIXES.get(lowered)
+
+
+def _is_case_protected(text: str) -> bool:
+    """Terms and acronyms keep their case inside a sentence."""
+    _, core, _ = _split_word_token(text)
+    if not core:
+        return True
+    if len(core) > 1 and core.isupper():
+        return True
+    lowered = core.lower()
+    return any(
+        lowered.startswith(stem) and canonical[:1].isupper()
+        for stem, canonical in DOMAIN_STEM_CASING
+    )
+
+
+def _match_domain_phrase(
+    words: list[dict[str, Any]],
+    index: int,
+) -> tuple[dict[str, Any], int] | None:
+    for tokens, replacement in DOMAIN_PHRASES:
+        if index + len(tokens) > len(words):
+            continue
+        matched = True
+        for offset, expected in enumerate(tokens):
+            core = _split_word_token(str(words[index + offset].get("text", "")))[1]
+            if core.lower() != expected:
+                matched = False
+                break
+        if not matched:
+            continue
+        first = words[index]
+        last = words[index + len(tokens) - 1]
+        suffix = _split_word_token(str(last.get("text", "")))[2]
+        return {**first, "text": replacement + suffix, "end": last["end"]}, len(tokens)
+    return None
+
+
+def _parse_numeral_group(tokens: list[str]) -> int | None:
+    items = [token for token in tokens if token != "и"]
+    if not items:
+        return None
+    index = 0
+    value = 0
+    if index < len(items) and items[index] in NUMERAL_HUNDREDS:
+        value += NUMERAL_HUNDREDS[items[index]]
+        index += 1
+    if index < len(items) and items[index] in NUMERAL_TENS:
+        value += NUMERAL_TENS[items[index]]
+        index += 1
+        if index < len(items) and items[index] in NUMERAL_UNITS:
+            value += NUMERAL_UNITS[items[index]]
+            index += 1
+    elif index < len(items) and items[index] in NUMERAL_TEENS:
+        value += NUMERAL_TEENS[items[index]]
+        index += 1
+    elif index < len(items) and items[index] in NUMERAL_UNITS:
+        value += NUMERAL_UNITS[items[index]]
+        index += 1
+    if index != len(items):
+        return None
+    return value
+
+
+def _parse_numeral(tokens: list[str]) -> int | None:
+    """Parse a run of Russian numeral words into an int, or None if not a numeral."""
+    if not tokens:
+        return None
+    if any(token not in NUMERAL_TOKENS and token != "и" for token in tokens):
+        return None
+    if "и" in tokens:
+        # «сто и один» — числительное, «два и три» — перечисление.
+        significant = [token for token in tokens if token != "и"]
+        if tokens.count("и") > 1 or len(significant) < 2:
+            return None
+        if not any(
+            token in NUMERAL_HUNDREDS
+            or token in NUMERAL_TENS
+            or token in NUMERAL_THOUSANDS
+            for token in significant
+        ):
+            return None
+
+    thousand_value: int | None = None
+    group: list[str] = []
+    for token in tokens:
+        if token in NUMERAL_THOUSANDS:
+            if thousand_value is not None:
+                return None
+            value = _parse_numeral_group(group) if group else 1
+            if value is None:
+                return None
+            thousand_value = value
+            group = []
+        else:
+            group.append(token)
+    tail = _parse_numeral_group(group) if group else 0
+    if tail is None:
+        return None
+    if thousand_value is None:
+        return tail
+    return thousand_value * 1000 + tail
+
+
+def _fraction_digits(value: int, divisor: int) -> str | None:
+    if value >= divisor:
+        return None
+    return str(value).zfill(len(str(divisor)) - 1)
+
+
+def _is_unit_noun(core: str) -> bool:
+    lowered = core.lower()
+    return any(lowered.startswith(stem) for stem in NUMBER_UNIT_NOUN_STEMS)
+
+
+def _neighbour_core(words: list[dict[str, Any]], index: int, step: int) -> str:
+    """Core of the nearest previous/next token that carries a word."""
+    cursor = index + step
+    while 0 <= cursor < len(words):
+        core = _split_word_token(str(words[cursor].get("text", "")))[1]
+        if core:
+            return core
+        cursor += step
+    return ""
+
+
+def _try_decimal(
+    words: list[dict[str, Any]],
+    index: int,
+) -> tuple[dict[str, Any], int] | None:
+    """«один целая один» / «один запятая один» → 1.1."""
+    total = len(words)
+    cursor = index
+    integer_tokens: list[str] = []
+    while cursor < total:
+        core = _split_word_token(str(words[cursor].get("text", "")))[1].lower()
+        if core not in NUMERAL_TOKENS:
+            break
+        integer_tokens.append(core)
+        cursor += 1
+    if not integer_tokens or cursor >= total:
+        return None
+    marker = _split_word_token(str(words[cursor].get("text", "")))[1].lower()
+    if marker not in NUMERAL_DECIMAL_MARKERS:
+        return None
+    cursor += 1
+    fraction_tokens: list[str] = []
+    while cursor < total:
+        core = _split_word_token(str(words[cursor].get("text", "")))[1].lower()
+        if core not in NUMERAL_UNITS:
+            break
+        fraction_tokens.append(core)
+        cursor += 1
+        break
+    if len(integer_tokens) != 1 or len(fraction_tokens) != 1:
+        return None
+    integer_value = _parse_numeral(integer_tokens)
+    fraction_value = NUMERAL_UNITS[fraction_tokens[0]]
+    if integer_value is None:
+        return None
+    divisor = 10
+    if cursor < total:
+        ordinal = _split_word_token(str(words[cursor].get("text", "")))[1].lower()
+        if ordinal in NUMERAL_FRACTION_ORDINALS:
+            divisor = NUMERAL_FRACTION_ORDINALS[ordinal]
+            cursor += 1
+    digits = _fraction_digits(fraction_value, divisor)
+    if digits is None:
+        return None
+    first = words[index]
+    last = words[cursor - 1]
+    suffix = _split_word_token(str(last.get("text", "")))[2]
+    text = f"{integer_value}.{digits}{suffix}"
+    return {**first, "text": text, "end": last["end"]}, cursor - index
+
+
+def _compose_numerals(words: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    """Compose runs of numeral words into digits, keeping one token per number."""
+    result: list[dict[str, Any]] = []
+    index = 0
+    total = len(words)
+    hits = 0
+    while index < total:
+        word = words[index]
+        core = _split_word_token(str(word.get("text", "")))[1]
+        if not core or core.lower() not in NUMERAL_TOKENS:
+            result.append(word)
+            index += 1
+            continue
+
+        decimal = _try_decimal(words, index)
+        if decimal is not None:
+            number_word, consumed = decimal
+            hits += 1
+            index += consumed
+            percent = _merge_percent(words, index, number_word)
+            if percent is not None:
+                number_word, index = percent
+                hits += 1
+            result.append(number_word)
+            continue
+
+        run_tokens: list[str] = []
+        run_end = index
+        while run_end < total:
+            token_core, token_suffix = _split_word_token(
+                str(words[run_end].get("text", ""))
+            )[1:]
+            key = token_core.lower()
+            if key == "и":
+                next_core = (
+                    _split_word_token(str(words[run_end + 1].get("text", "")))[1].lower()
+                    if run_end + 1 < total
+                    else ""
+                )
+                if run_tokens and next_core in NUMERAL_TOKENS:
+                    run_tokens.append(key)
+                    run_end += 1
+                    continue
+                break
+            if key not in NUMERAL_TOKENS:
+                break
+            run_tokens.append(key)
+            run_end += 1
+            if token_suffix:
+                break
+
+        value = _parse_numeral(run_tokens)
+        if value is None:
+            result.append(word)
+            index += 1
+            continue
+        significant = [token for token in run_tokens if token != "и"]
+        next_index = run_end
+        next_core = (
+            _split_word_token(str(words[next_index].get("text", "")))[1]
+            if next_index < total
+            else ""
+        )
+        should_convert = (
+            len(significant) >= 2
+            or value >= 10
+            or _is_unit_noun(next_core)
+            or _is_unit_noun(_neighbour_core(words, index, -1))
+        )
+        if not should_convert:
+            result.append(word)
+            index += 1
+            continue
+
+        last = words[run_end - 1]
+        suffix = _split_word_token(str(last.get("text", "")))[2]
+        base_word = word
+        if result:
+            previous = result[-1]
+            previous_core = _split_word_token(str(previous.get("text", "")))[1]
+            if (
+                previous_core.isdigit()
+                and int(previous_core) % 100 == 0
+                and 10 <= value < 100
+            ):
+                # ASR иногда выдаёт «300 шестьдесят» вместо «триста шестьдесят».
+                value += int(previous_core)
+                base_word = result.pop()
+        number_word = {**base_word, "text": f"{value}{suffix}", "end": last["end"]}
+        hits += 1
+        index = run_end
+        percent = _merge_percent(words, index, number_word)
+        if percent is not None:
+            number_word, index = percent
+            hits += 1
+        result.append(number_word)
+    return result, hits
+
+
+def _merge_percent(
+    words: list[dict[str, Any]],
+    index: int,
+    number_word: dict[str, Any],
+) -> tuple[dict[str, Any], int] | None:
+    """«100 процентов» → 100%."""
+    if index >= len(words):
+        return None
+    prefix, core, suffix = _split_word_token(str(words[index].get("text", "")))
+    if core.lower() not in {"процент", "процента", "процентов", "проценты"}:
+        return None
+    base = _split_word_token(str(number_word["text"]))[2]
+    text = str(number_word["text"])[: len(str(number_word["text"])) - len(base)]
+    merged = {**number_word, "text": f"{text}%{suffix}", "end": words[index]["end"]}
+    return merged, index + 1
+
+
+def _normalize_sentence_case(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Capitalise only at the start of a sentence; keep terms and acronyms."""
+    normalized: list[dict[str, Any]] = []
+    at_sentence_start = True
+    for word in words:
+        prefix, core, suffix = _split_word_token(str(word.get("text", "")))
+        if not core:
+            normalized.append(word)
+            continue
+        if at_sentence_start:
+            new_core = _capitalize_word(core)
+        elif _is_case_protected(str(word.get("text", ""))):
+            new_core = core
+        else:
+            new_core = _lowercase_word(core)
+        normalized.append({**word, "text": prefix + new_core + suffix})
+        at_sentence_start = any(char in "?!…" for char in suffix) or "." in suffix
+    return normalized
+
+
+def _normalize_transcript_text(
+    words: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Apply the domain vocabulary, digit numbers and sentence-level case."""
+    if not words:
+        return words, {"dictionary": 0, "numbers": 0}
+
+    hits = 0
+    dictionary_words: list[dict[str, Any]] = []
+    index = 0
+    while index < len(words):
+        phrase = _match_domain_phrase(words, index)
+        if phrase is not None:
+            phrase_word, consumed = phrase
+            dictionary_words.append(phrase_word)
+            hits += 1
+            index += consumed
+            continue
+        word = words[index]
+        prefix, core, suffix = _split_word_token(str(word.get("text", "")))
+        canonical = _dictionary_canonical(core) if core else None
+        if canonical is not None and canonical != core:
+            dictionary_words.append({**word, "text": prefix + canonical + suffix})
+            hits += 1
+        else:
+            dictionary_words.append(dict(word))
+        index += 1
+
+    numbered_words, number_hits = _compose_numerals(dictionary_words)
+    normalized_words = _normalize_sentence_case(numbered_words)
+    return normalized_words, {"dictionary": hits, "numbers": number_hits}
+
+
 def _join_word_texts(words: Iterable[dict[str, Any]]) -> str:
     text = ""
     for word in words:
@@ -451,7 +1089,7 @@ def _join_word_texts(words: Iterable[dict[str, Any]]) -> str:
 
 def _ensure_utterance_boundaries(
     words: list[dict[str, Any]],
-    max_gap: float = 1.4,
+    max_gap: float = SENTENCE_PAUSE_SECONDS,
 ) -> list[dict[str, Any]]:
     normalized = [dict(word) for word in words if str(word.get("text", "")).strip()]
     if not normalized:
@@ -548,7 +1186,8 @@ def _assign_words(
 
 def _build_utterances(
     words: list[dict[str, Any]],
-    max_gap: float = 1.4,
+    max_gap: float = UTTERANCE_PAUSE_SECONDS,
+    max_duration: float = MAX_UTTERANCE_SECONDS,
     max_chars: int = 900,
 ) -> list[dict[str, Any]]:
     clean_words = [
@@ -571,10 +1210,13 @@ def _build_utterances(
     for word in clean_words[1:]:
         gap = word["start"] - current["end"]
         new_length = len(current["text"]) + 1 + len(word["text"])
+        new_duration = float(word["end"]) - float(current["start"])
+        same_speaker = word.get("speaker") == current.get("speaker")
         if (
-            word.get("speaker") == current.get("speaker")
+            same_speaker
             and gap <= max_gap
             and new_length <= max_chars
+            and new_duration <= max_duration
         ):
             current["end"] = word["end"]
             current["words"].append(dict(word))
@@ -592,6 +1234,252 @@ def _build_utterances(
     if current["text"].strip():
         utterances.append(current)
     return utterances
+
+
+def _mark_speaker_certainty(utterances: list[dict[str, Any]]) -> int:
+    """Overlapping voices longer than the limit mean the author is unknown."""
+    unknown = 0
+    for utterance in utterances:
+        if "speaker_uncertain" in utterance:
+            if utterance.get("speaker") == UNKNOWN_SPEAKER_LABEL:
+                unknown += 1
+            continue
+        speaker = utterance.get("speaker")
+        utterance["speaker_original"] = speaker
+        overlap_seconds = float(utterance.get("overlap_seconds") or 0.0)
+        uncertain = (
+            bool(speaker)
+            and speaker != UNKNOWN_SPEAKER_LABEL
+            and overlap_seconds > MAX_ATTRIBUTED_OVERLAP_SECONDS
+        )
+        utterance["speaker_uncertain"] = uncertain
+        if uncertain:
+            utterance["speaker"] = UNKNOWN_SPEAKER_LABEL
+            unknown += 1
+    return unknown
+
+
+def _merge_flapping_turns(
+    utterances: list[dict[str, Any]],
+    min_duration: float = 0.4,
+) -> list[dict[str, Any]]:
+    """Склеить соседние короткие реплики, где подпись автора «мигает».
+
+    Слово-уровневая разметка иногда ставит двум соседним репликам короче
+    0,4 с разных авторов. Такая пара — не диалог, а шум разметки: обе части
+    получают подпись «Автор не определён», а не ложного автора.
+    """
+    merged: list[dict[str, Any]] = []
+    index = 0
+    while index < len(utterances):
+        current = utterances[index]
+        if index + 1 >= len(utterances):
+            merged.append(current)
+            break
+        following = utterances[index + 1]
+        current_duration = float(current["end"]) - float(current["start"])
+        following_duration = float(following["end"]) - float(following["start"])
+        if (
+            current_duration < min_duration
+            and following_duration < min_duration
+            and current.get("speaker") != following.get("speaker")
+        ):
+            words = list(current.get("words") or []) + list(following.get("words") or [])
+            text = _join_word_texts(words) or f"{current['text']} {following['text']}".strip()
+            duration = max(0.001, float(following["end"]) - float(current["start"]))
+            overlap_seconds = float(current.get("overlap_seconds") or 0.0) + float(
+                following.get("overlap_seconds") or 0.0
+            )
+            merged.append(
+                {
+                    **current,
+                    "start": current["start"],
+                    "end": following["end"],
+                    "speaker": UNKNOWN_SPEAKER_LABEL,
+                    "speaker_original": None,
+                    "speaker_uncertain": True,
+                    "text": text,
+                    "words": words,
+                    "overlap_seconds": round(overlap_seconds, 2),
+                    "overlap_ratio": round(min(1.0, overlap_seconds / duration), 3),
+                    "has_overlap": bool(current.get("has_overlap") or following.get("has_overlap")),
+                }
+            )
+            index += 2
+            continue
+        merged.append(current)
+        index += 1
+    return merged
+
+
+def _audio_duration_seconds(audio_path: str) -> float | None:
+    """Container duration of the uploaded file; None when it cannot be probed."""
+    try:
+        import av
+
+        with av.open(audio_path) as container:
+            if container.duration:
+                return round(float(container.duration) / 1_000_000.0, 2)
+    except Exception as exc:
+        print(f"Audio duration probe failed: {exc}", flush=True)
+    return None
+
+
+def _frame_shift(samples: int, encoded_len: int) -> float:
+    from gigaam.timestamps_utils import compute_frame_shift
+
+    return compute_frame_shift(samples, encoded_len)
+
+
+def _teacher_forced_probs(
+    head: Any,
+    encoded_sample: Any,
+    token_ids: list[int],
+    token_frames: list[int],
+) -> list[float]:
+    """Probabilities of the tokens the greedy decoder actually emitted.
+
+    GigaAM's RNNT greedy decoder returns no scores (gigaam/decoding.py:162 takes
+    argmax only), so the probability of each emitted token is recomputed here by
+    teacher forcing: the prediction network runs over the decoded prefix in one
+    LSTM pass and the joint network is evaluated at the token's encoder frame.
+    """
+    import torch
+
+    decoder = head.decoder
+    device = next(decoder.parameters()).device
+    labels = torch.tensor(token_ids, dtype=torch.long, device=device)
+    frames = torch.tensor(token_frames, dtype=torch.long, device=device)
+    limit = int(encoded_sample.shape[0]) - 1
+    if limit < 0:
+        return []
+    frames = frames.clamp(0, limit)
+    with torch.inference_mode():
+        embedded = decoder.embed(labels)
+        inputs = torch.cat([torch.zeros_like(embedded[:1]), embedded[:-1]], dim=0)
+        hidden = torch.zeros(
+            decoder.lstm.num_layers,
+            1,
+            decoder.pred_hidden,
+            device=device,
+            dtype=embedded.dtype,
+        )
+        predicted, _ = decoder.lstm(inputs.unsqueeze(1), (hidden, torch.zeros_like(hidden)))
+        encoder_frames = encoded_sample.to(predicted.dtype)[frames].unsqueeze(1)
+        log_probs = head.joint.joint(encoder_frames, predicted)[:, 0, 0, :]
+        probs = log_probs.exp().gather(1, labels.unsqueeze(1)).squeeze(1)
+    return [float(value) for value in probs.cpu().tolist()]
+
+
+def _record_token_confidence(
+    encoded: Any,
+    encoded_len: Any,
+    wav_lens: Any,
+    decoded: list[tuple[str, list[int], list[int]]],
+) -> None:
+    global ASR_DECODE_CURSOR
+
+    batch = len(decoded)
+    offsets = ASR_BOUNDARIES[ASR_DECODE_CURSOR : ASR_DECODE_CURSOR + batch]
+    ASR_DECODE_CURSOR += batch
+    for position, (_text, token_ids, token_frames) in enumerate(decoded):
+        if not token_ids or not token_frames:
+            continue
+        offset = offsets[position][0] if position < len(offsets) else 0.0
+        shift = _frame_shift(
+            int(wav_lens[position].item()),
+            int(encoded_len[position].item()),
+        )
+        probs = _teacher_forced_probs(
+            ASR_MODEL.head,
+            encoded[position].transpose(0, 1),
+            token_ids,
+            token_frames,
+        )
+        for frame, prob in zip(token_frames, probs):
+            ASR_TOKEN_CONFIDENCE.append(
+                (round(offset + frame * shift, 3), round(prob, 4))
+            )
+
+
+def _install_confidence_decoder() -> None:
+    """Wrap the model decoder to also record token probabilities."""
+    if ASR_MODEL is None or getattr(ASR_MODEL, "_confidence_hooked", False):
+        return
+    original_decode = ASR_MODEL._decode
+
+    def _decode_with_confidence(encoded, encoded_len, wav_lens, word_timestamps=False):
+        global CONFIDENCE_ERROR
+
+        try:
+            decoded = ASR_MODEL.decoding.decode(ASR_MODEL.head, encoded, encoded_len)
+        except Exception:
+            return original_decode(encoded, encoded_len, wav_lens, word_timestamps)
+        try:
+            _record_token_confidence(encoded, encoded_len, wav_lens, decoded)
+        except Exception as exc:
+            CONFIDENCE_ERROR = str(exc)
+            print(f"Confidence estimate failed: {exc}", flush=True)
+        try:
+            if not word_timestamps:
+                return [(text, None) for text, _, _ in decoded]
+            from gigaam.timestamps_utils import frames_to_words
+
+            output = []
+            for index, (text, token_ids, token_frames) in enumerate(decoded):
+                shift = _frame_shift(
+                    int(wav_lens[index].item()),
+                    int(encoded_len[index].item()),
+                )
+                output.append(
+                    (
+                        text,
+                        frames_to_words(
+                            ASR_MODEL.decoding.tokenizer,
+                            token_ids,
+                            token_frames,
+                            shift,
+                        ),
+                    )
+                )
+            return output
+        except Exception as exc:
+            CONFIDENCE_ERROR = str(exc)
+            print(f"Confidence word mapping failed: {exc}", flush=True)
+            return original_decode(encoded, encoded_len, wav_lens, word_timestamps)
+
+    ASR_MODEL._decode = _decode_with_confidence
+    ASR_MODEL._confidence_hooked = True
+
+
+def _confidence_summary(segments: list[dict[str, Any]]) -> dict[str, Any]:
+    """Mean emitted-token probability overall and per segment."""
+    if not ASR_TOKEN_CONFIDENCE:
+        return {
+            "value": None,
+            "method": "unavailable",
+            "tokens": 0,
+            "error": CONFIDENCE_ERROR,
+        }
+    probabilities = [probability for _time, probability in ASR_TOKEN_CONFIDENCE]
+    summary = {
+        "value": round(sum(probabilities) / len(probabilities), 3),
+        "method": "teacher_forced_token_probability",
+        "tokens": len(probabilities),
+        "error": CONFIDENCE_ERROR,
+    }
+    for segment in segments:
+        start = float(segment.get("start", 0.0))
+        end = float(segment.get("end", 0.0))
+        inside = [
+            probability
+            for time, probability in ASR_TOKEN_CONFIDENCE
+            if start <= time < end
+        ]
+        segment["confidence"] = (
+            round(sum(inside) / len(inside), 3) if inside else None
+        )
+    return summary
 
 
 def _extract_overlaps(
@@ -707,6 +1595,8 @@ def _run_diarization(
         overlaps = _extract_overlaps(regular_turns, speaker_label)
         utterances = _build_utterances(assigned_words)
         _mark_overlaps(utterances, overlaps)
+        utterances = _merge_flapping_turns(utterances)
+        _mark_speaker_certainty(utterances)
         return assigned_words, utterances, overlaps, len(mapping)
     finally:
         if target_device == "cuda":
@@ -770,6 +1660,7 @@ def transcribe():
 
             punctuation_started = time.perf_counter()
             words = _restore_punctuation(words)
+            words, correction_stats = _normalize_transcript_text(words)
             punctuation_seconds = time.perf_counter() - punctuation_started
 
             diarization_seconds = 0.0
@@ -801,6 +1692,12 @@ def transcribe():
                 )
 
             transcript = _join_word_texts(words)
+            unknown_speaker_segments = _mark_speaker_certainty(segments)
+            confidence = _confidence_summary(segments)
+            audio_duration = _audio_duration_seconds(audio_path)
+            speech_duration = (
+                round(float(segments[-1]["end"]), 2) if segments else 0.0
+            )
 
         return jsonify(
             {
@@ -811,9 +1708,15 @@ def transcribe():
                 "overlaps": overlaps,
                 "diarized": diarized,
                 "speaker_count": detected_speakers,
+                "speakers_count": detected_speakers,
                 "speaker_mode": speaker_mode,
                 "language": "ru",
                 "model": ASR_MODEL_LABEL,
+                "duration_seconds": audio_duration,
+                "speech_seconds": speech_duration,
+                "unknown_speaker_segments": unknown_speaker_segments,
+                "text_corrections": correction_stats,
+                "confidence": confidence,
                 "punctuation_model": (
                     PUNCTUATION_MODEL_LABEL
                     if PUNCTUATION_MODEL is not None
