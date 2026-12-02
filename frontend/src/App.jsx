@@ -1198,7 +1198,7 @@ function App() {
           <button
             onClick={handleTranscribe}
             disabled={!audioFile || transcribing || !backendReady || !asrReady}
-            className="paper-btn w-full flex items-center justify-center gap-2 transition disabled:opacity-50"
+            className="paper-btn mt-5 w-full flex items-center justify-center gap-2 transition disabled:opacity-50"
             style={{ height: 46 }}
           >
             <Waveform size={18} weight="bold" />
@@ -1698,7 +1698,7 @@ function App() {
       {/* Модал моделей: пул отдельно от приложения */}
       {showModels && (
         <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)' }}>
-          <div className="w-full max-w-2xl mx-4 max-h-[88vh] overflow-y-auto p-5" style={{ background: 'var(--paper-raised)', border: '1px solid var(--line)', borderRadius: 16 }}>
+          <div className="paper-modal w-full max-w-2xl mx-4 max-h-[88vh] overflow-y-auto p-5" style={{ background: 'var(--paper-raised)', border: '1px solid var(--line)', borderRadius: 16 }}>
             <div className="flex justify-between items-center mb-2">
               <h3 className="text-lg" style={{ fontFamily: 'var(--serif)', fontWeight: 600, color: 'var(--ink)' }}>Модели распознавания</h3>
               <button onClick={() => setShowModels(false)} className="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
@@ -1819,7 +1819,7 @@ function App() {
       {/* Модал настроек / диаризация */}
       {showApiSettings && (
         <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)' }}>
-          <div className="rounded-xl shadow-2xl p-4 w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto" style={{ background: 'var(--paper-raised)', border: '1px solid var(--line)' }}>
+          <div className="paper-modal rounded-xl shadow-2xl p-5 w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto" style={{ background: 'var(--paper-raised)', border: '1px solid var(--line)' }}>
             <div className="flex justify-between items-center mb-5">
               <h3 className="text-lg" style={{ fontFamily: 'var(--serif)', fontWeight: 600, color: 'var(--ink)' }}>
                 {showAiOnboarding ? 'Первоначальная настройка' : 'Настройки'}

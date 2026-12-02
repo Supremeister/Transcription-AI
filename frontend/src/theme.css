@@ -191,3 +191,14 @@ h1, h2, h3, .paper-title {
 .bg-gray-50 { background-color: var(--paper) !important; }
 .bg-gray-100 { background-color: var(--paper-sunken) !important; }
 .bg-gray-200 { background-color: var(--paper-sunken) !important; }
+/* Поля и карточки в настройках: пергамент вместо белого, единый ритм. */
+select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea {
+  background-color: var(--paper) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 9px;
+}
+.bg-green-50 { background-color: var(--accent-soft) !important; }
+.bg-orange-50, .bg-amber-50 { background-color: #f0e2c8 !important; }
+.paper-modal > * + * { margin-top: 18px; }
+.paper-modal .border-t { border-color: var(--line) !important; }
