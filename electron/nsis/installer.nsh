@@ -4,3 +4,17 @@
 ; не нужны. Скрипт setup.bat остаётся только для машины разработчика.
 !macro customInstall
 !macroend
+
+; Обновление поверх старой версии: деинсталлятор, запущенный установщиком с
+; /S /currentuser --updated _?=<папка>, возвращает код 2 и не удаляет файлы.
+; electron-builder по умолчанию прерывает установку (exit 2). Не прерываем:
+; новые файлы перезапишут старые, пользователь получит рабочую версию.
+!macro customUnInstallCheck
+  StrCpy $R0 0
+!macroend
+
+; Убираем exe прежних сборок с кириллическим именем, если он остался.
+!macro customInit
+  Delete "$INSTDIR\Транскрибатор.exe"
+  Delete "$INSTDIR\Uninstall Транскрибатор.exe"
+!macroend
