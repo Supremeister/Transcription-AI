@@ -53,7 +53,7 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, '127.0.0.1', () => {
   console.log(`✓ Сервер запущен: http://localhost:${PORT}`);
-  console.log(`✓ ASR: GigaAM v3 RNNT · диаризация: Community-1`);
+  console.log('✓ ASR: выбранная модель GigaAM · диаризация: Community-1');
 });
 
 module.exports = app;
