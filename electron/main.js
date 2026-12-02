@@ -503,34 +503,63 @@ function dirBytes(dir) {
   return total;
 }
 
-// Модели: GigaAM (~426 МБ) в .cache\gigaam, RUPunct (~652 МБ) в кеше HuggingFace.
-// Точный процент сервис не сообщает, поэтому считаем по размеру файлов на диске.
-const MODEL_TOTAL_BYTES = 1080 * 1024 * 1024;
+// Ожидаемые размеры (МБ): чтобы прогресс не врал при смене модели.
+const MODEL_SIZES_MB = {
+  v4_rnnt: 464,
+  v4_ctc: 451,
+  v3_rnnt: 426,
+  v3_ctc: 421,
+  multilingual_v2_rnnt: 1502,
+  multilingual_ctc: 842,
+};
+const PUNCTUATION_MB = 652;
+const E2E_MODELS = new Set(['v4_rnnt', 'v4_ctc', 'v3_e2e_rnnt', 'v3_e2e_ctc', 'multilingual_v2_rnnt']);
 
 function modelProgress() {
   const home = process.env.USERPROFILE || '';
-  const gigaamBytes = dirBytes(path.join(home, '.cache', 'gigaam'));
+  const active = readActiveModel();
+  const cacheDir = path.join(home, '.cache', 'gigaam');
+  const checkpoint = path.join(cacheDir, `${active}.ckpt`);
+  let gigaamBytes = 0;
+  try { gigaamBytes = fs.statSync(checkpoint).size; } catch (e) {}
+  // Плюс токенизаторы/вспомогательные файлы рядом с чекпойнтом.
+  if (gigaamBytes > 0) {
+    try {
+      for (const entry of fs.readdirSync(cacheDir)) {
+        if (entry.startsWith(active) && !entry.endsWith('.ckpt')) {
+          gigaamBytes += fs.statSync(path.join(cacheDir, entry)).size;
+        }
+      }
+    } catch (e) {}
+  }
+
   const hub = path.join(home, '.cache', 'huggingface', 'hub');
-  const punctuationBytes = dirBytes(path.join(hub, 'models--RUPunct--RUPunct_medium'));
+  const punctuationBytes = E2E_MODELS.has(active)
+    ? 0
+    : dirBytes(path.join(hub, 'models--RUPunct--RUPunct_medium'));
   const diarizationBytes = dirBytes(path.join(hub, 'models--pyannote--speaker-diarization-community-1'))
     + dirBytes(path.join(hub, 'models--pyannote--segmentation-3.0'));
 
   const bytes = gigaamBytes + punctuationBytes;
-  const percent = Math.max(0, Math.min(100, Math.round((bytes / MODEL_TOTAL_BYTES) * 100)));
+  const expectedMb = (MODEL_SIZES_MB[active] || 500) + (E2E_MODELS.has(active) ? 0 : PUNCTUATION_MB);
+  const expected = expectedMb * 1024 * 1024;
+  const percent = Math.max(0, Math.min(100, Math.round((bytes / expected) * 100)));
 
-  let stage = 'Скачиваем модели';
-  if (gigaamBytes < 400 * 1024 * 1024) stage = 'Скачиваем модель распознавания';
-  else if (punctuationBytes < 600 * 1024 * 1024) stage = 'Скачиваем модель пунктуации';
-  else stage = 'Загружаем модель в память';
+  let stage = `Скачиваем ${active}`;
+  if (!E2E_MODELS.has(active) && gigaamBytes >= (MODEL_SIZES_MB[active] || 500) * 1024 * 1024 * 0.98) {
+    stage = 'Скачиваем модель пунктуации';
+  }
+  if (percent >= 100) stage = 'Загружаем модель в память';
 
   return {
     bytes,
-    total: MODEL_TOTAL_BYTES,
+    total: expected,
     percent,
     stage,
     gigaamBytes,
     punctuationBytes,
     diarizationBytes,
+    model: active,
   };
 }
 

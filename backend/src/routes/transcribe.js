@@ -128,13 +128,17 @@ router.get('/health', async (req, res) => {
     const response = await axios.get(`${GIGAAM_SERVICE}/health`, {
       timeout: 3000,
     });
-    if (response.data?.model_id !== 'v3_rnnt') {
+    const modelId = String(response.data?.model_id || '');
+    // Свой сервис отвечает любым поддерживаемым id (v3_rnnt, v4_rnnt,
+    // multilingual_v2_rnnt и т.д.); чужим считаем только ответ без известного id.
+    const knownModel = /^(v\d+_(e2e_)?(rnnt|ctc)|multilingual(_v2)?_(large_)?(rnnt|ctc))$/.test(modelId);
+    if (!knownModel) {
       return res.status(503).json({
         status: 'error',
         code: 'GIGAAM_PORT_CONFLICT',
         asr: {
           status: 'error',
-          model: 'GigaAM-v3-RNNT',
+          model: 'GigaAM',
           error: `Порт ${GIGAAM_SERVICE_PORT} занят другим локальным сервисом`,
         },
       });
