@@ -111,7 +111,7 @@ if %errorlevel% == 0 (
 :: ─── GigaAM-v3 RNNT ─────────────────────────────────────────────────────────
 echo.
 echo Устанавливаем официальную GigaAM (ревизия 559d88d)...
-set "GIGAAM_ZIP=https://github.com/salute-developers/GigaAM/archive/559d88d6b72541412743929f633a6ae7c9950b85.zip"
+set "GIGAAM_ZIP=https://github.com/salute-developers/GigaAM/archive/e9bbf2e773eedd217c6f0d3b89b9728c41332b7d.zip"
 %PYTHON% -m pip install --upgrade "%GIGAAM_ZIP%" flask --quiet
 if %errorlevel% neq 0 (
     echo [ОШИБКА] Не удалось установить GigaAM.

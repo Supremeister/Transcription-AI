@@ -54,7 +54,7 @@ if (-not $SkipInstall) {
   Run $vpy @('-m', 'pip', 'install', 'torch==2.6.0', 'torchaudio==2.6.0',
     '--index-url', 'https://download.pytorch.org/whl/cpu') 'PyTorch CPU'
   Run $vpy @('-m', 'pip', 'install',
-    'https://github.com/salute-developers/GigaAM/archive/559d88d6b72541412743929f633a6ae7c9950b85.zip',
+    'https://github.com/salute-developers/GigaAM/archive/e9bbf2e773eedd217c6f0d3b89b9728c41332b7d.zip',
     'flask') 'GigaAM'
   Run $vpy @('-m', 'pip', 'install',
     'asteroid-filterbanks>=0.4.0', 'einops>=0.8.1', 'huggingface-hub>=0.28.1', 'lightning>=2.4',

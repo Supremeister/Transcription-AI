@@ -171,6 +171,25 @@ function loadGigaAmPort() {
     || '17801';
 }
 
+function getModelConfigPath() {
+  return path.join(app.getPath('userData'), 'model-config.json');
+}
+
+function readActiveModel() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(getModelConfigPath(), 'utf8'));
+    if (parsed && typeof parsed.active === 'string' && /^[a-z0-9_]+$/.test(parsed.active)) {
+      return parsed.active;
+    }
+  } catch (e) {}
+  return 'v4_rnnt';
+}
+
+function writeActiveModel(modelId) {
+  fs.mkdirSync(path.dirname(getModelConfigPath()), { recursive: true });
+  fs.writeFileSync(getModelConfigPath(), JSON.stringify({ active: modelId }, null, 2), 'utf8');
+}
+
 function stripUnsupportedProxyEnv(env) {
   const cleaned = { ...env };
   for (const key of [
@@ -243,6 +262,8 @@ function startGigaAmService() {
   const hfToken = loadHfToken();
   const gigaamEnv = stripUnsupportedProxyEnv(process.env);
   gigaamEnv.GIGAAM_SERVICE_PORT = loadGigaAmPort();
+  gigaamEnv.TRANSCRIPTOR_ASR_MODEL = readActiveModel();
+  log(`Модель распознавания: ${gigaamEnv.TRANSCRIPTOR_ASR_MODEL}`);
   if (hfToken) {
     gigaamEnv.HF_TOKEN = hfToken;
     log('ℹ️ HF_TOKEN загружен для Community-1');
@@ -276,6 +297,15 @@ function startGigaAmService() {
   });
   gigaamProcess.stderr.on('data', d => log(`[GigaAM ERR] ${d.toString().trim()}`));
   gigaamProcess.on('close', code => log(`[GigaAM] завершён, код: ${code}`));
+}
+
+async function restartGigaAmService() {
+  if (gigaamProcess && gigaamProcess.pid) {
+    try { spawnSync('taskkill', ['/pid', String(gigaamProcess.pid), '/f', '/t']); } catch (e) {}
+    gigaamProcess = null;
+  }
+  await new Promise(resolve => setTimeout(resolve, 1500));
+  startGigaAmService();
 }
 
 function startBackend() {
@@ -644,6 +674,19 @@ app.on('before-quit', () => {
 process.on('uncaughtException', err => log(`❌ uncaughtException: ${err.message}\n${err.stack}`));
 
 ipcMain.handle('get-bot-username', () => botUsername);
+
+ipcMain.handle('get-active-model', () => readActiveModel());
+
+ipcMain.handle('set-active-model', async (_event, modelId) => {
+  const id = String(modelId || '').trim();
+  if (!/^[a-z0-9_]+$/.test(id)) {
+    throw new Error('Некорректный идентификатор модели');
+  }
+  writeActiveModel(id);
+  log(`Переключаем модель на ${id}`);
+  await restartGigaAmService();
+  return readActiveModel();
+});
 
 function buildVariant() {
   try {

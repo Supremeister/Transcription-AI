@@ -430,7 +430,7 @@ function App() {
           setAsrReady(true);
           setAsrStartupError('');
           setAsrDevice(data.asr?.device || null);
-          setAsrModel(data.asr?.model || 'GigaAM-v3-RNNT');
+          setAsrModel(data.asr?.model || 'GigaAM');
           setDiarizationModel(data.asr?.diarization_model || null);
           setDiarizationReady(Boolean(data.asr?.diarization));
           return;
@@ -861,9 +861,15 @@ function App() {
     ? `${Math.round(transcriptionConfidence * 100)}%`
     : null;
   const meaningfulOverlapCount = segments.filter(segment => segment.has_overlap).length;
-  const asrDisplayName = asrModel === 'GigaAM-v3-RNNT'
-    ? 'GigaAM v3 RNNT'
-    : (asrModel || 'GigaAM v3 RNNT');
+  const ASR_DISPLAY_NAMES = {
+    'GigaAM-v4-RNNT': 'GigaAM v4 RNNT',
+    'GigaAM-v4-CTC': 'GigaAM v4 CTC',
+    'GigaAM-v3-RNNT': 'GigaAM v3 RNNT',
+    'GigaAM-v3-CTC': 'GigaAM v3 CTC',
+    'GigaAM-v3-E2E-RNNT': 'GigaAM v3 E2E',
+    'GigaAM-Multilingual-v2-RNNT': 'GigaAM Multilingual v2',
+  };
+  const asrDisplayName = ASR_DISPLAY_NAMES[asrModel] || asrModel || 'GigaAM';
   const aiDisplayName = aiProvider === 'pi'
     ? `Pi · ${aiModel || 'GPT-5.6 Sol'}`
     : aiProvider === 'custom-api'
@@ -998,7 +1004,7 @@ function App() {
                 <rect y="4.67" width="20" height="4.67" fill="#0039A6"/>
                 <rect y="9.33" width="20" height="4.67" fill="#D52B1E"/>
               </svg>
-              Русский · GigaAM v3 RNNT
+              Русский · {asrDisplayName}
             </div>
           </div>
 
