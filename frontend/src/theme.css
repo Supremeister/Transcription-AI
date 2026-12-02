@@ -16,14 +16,14 @@
 
 :root {
   /* Тёмный пергамент: холст глубже, карточки — кремовая бумага. */
-  --paper: #d8cbb2;
-  --paper-raised: #f7f1e4;
-  --paper-sunken: #e6dcc8;
+  --paper: #d6c9af;
+  --paper-raised: #e0d4bb;
+  --paper-sunken: #d5c8ad;
   --ink: #241f18;
   --ink-soft: #554b3c;
   --ink-muted: #85765c;
-  --line: #c8baa2;
-  --line-strong: #b3a284;
+  --line: #bfb092;
+  --line-strong: #a99878;
   --accent: #0c3b26;
   --accent-soft: #dde7da;
   --warn: #7a5a12;
@@ -186,3 +186,8 @@ h1, h2, h3, .paper-title {
 }
 .switch.on { background: var(--accent); }
 .switch.on::after { left: 19px; }
+/* Единый фон карточек: Tailwind-классы не должны светлее макета. */
+.bg-white { background-color: var(--paper-raised) !important; }
+.bg-gray-50 { background-color: var(--paper) !important; }
+.bg-gray-100 { background-color: var(--paper-sunken) !important; }
+.bg-gray-200 { background-color: var(--paper-sunken) !important; }

@@ -364,9 +364,9 @@ function createWindow() {
   const iconIco = path.join(__dirname, 'resources', 'icon.ico');
   const iconPath = fs.existsSync(iconIco) ? iconIco : fs.existsSync(iconPng) ? iconPng : undefined;
   mainWindow = new BrowserWindow({
-    width: 900,
-    height: 780,
-    minWidth: 620,
+    width: 1380,
+    height: 1030,
+    minWidth: 1000,
     minHeight: 520,
     title: 'Транскрибатор',
     icon: iconPath,

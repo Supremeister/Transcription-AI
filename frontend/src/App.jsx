@@ -1056,9 +1056,9 @@ function App() {
         </div>
       </div>
 
-      <main className="max-w-3xl mx-auto px-4 py-4">
+      <main className="max-w-5xl mx-auto px-6 py-6">
         {!backendReady && !startupFailed && (
-          <div className="rounded-lg px-4 py-2.5 mb-3 text-sm" style={{ background: '#eaf3ee', color: '#0c3b26', border: '1px solid #b6d5c4' }}>
+          <div className="rounded-lg px-4 py-2.5 mb-3 text-sm" style={{ background: 'var(--accent-soft)', color: '#0c3b26', border: '1px solid #b6d5c4' }}>
             Запускаем локальный сервис — обычно 2–5 секунд. При первом запуске это дольше: загружаются модели.
           </div>
         )}
@@ -1075,7 +1075,7 @@ function App() {
             Перетащите запись — расшифровка начнётся локально, без отправки в облако.
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5">
             {/* Язык */}
             <div>
               <label className="paper-label">Язык аудио</label>
@@ -1147,7 +1147,7 @@ function App() {
           </div>
 
           {/* Загрузка файла */}
-          <div className="mb-4">
+          <div className="mt-6 mb-4">
             <label className="paper-label">Файл (аудио или видео · до 500 МБ)</label>
             <div
               onDrop={handleDrop}
@@ -1206,7 +1206,7 @@ function App() {
           </button>
           {!asrReady && backendReady && (
             <div style={{ marginTop: 8 }}>
-              <div style={{ background: '#eaf3ee', borderRadius: 8, overflow: 'hidden', height: 8 }}>
+              <div style={{ background: 'var(--accent-soft)', borderRadius: 8, overflow: 'hidden', height: 8 }}>
                 <div style={{
                   height: '100%', background: '#0c3b26', borderRadius: 8,
                   width: `${modelProgress?.percent ?? 0}%`,
@@ -1231,7 +1231,7 @@ function App() {
           )}
 
           {status && (
-            <div className="mt-4 text-sm rounded-lg p-3" style={{ color: '#0c3b26', background: '#eaf3ee', border: '1px solid #b6d5c4' }}>
+            <div className="mt-4 text-sm rounded-lg p-3" style={{ color: '#0c3b26', background: 'var(--accent-soft)', border: '1px solid #b6d5c4' }}>
               {status}{elapsed > 0 ? ` (${elapsed} сек)` : ''}
             </div>
           )}
@@ -1255,7 +1255,7 @@ function App() {
             <h2 className="text-xl font-bold mb-4 text-gray-800">
               📄 Транскрипция
               {speakersTotal > 0 && (
-                <span className="ml-2 text-xs font-normal px-2 py-0.5 rounded-full" style={{ background: '#eaf3ee', color: '#0c3b26' }}>
+                <span className="ml-2 text-xs font-normal px-2 py-0.5 rounded-full" style={{ background: 'var(--accent-soft)', color: '#0c3b26' }}>
                   👥 {speakersTotal} спикеров
                 </span>
               )}
@@ -1265,7 +1265,7 @@ function App() {
                 </span>
               )}
               {transcriptionMeta?.language && (
-                <span className="ml-2 text-xs font-normal px-2 py-0.5 rounded-full" style={{ background: '#f3f4f6', color: '#374151' }}>
+                <span className="ml-2 text-xs font-normal px-2 py-0.5 rounded-full" style={{ background: 'var(--paper-sunken)', color: '#374151' }}>
                   🌐 {transcriptionMeta.language}
                 </span>
               )}
@@ -1404,7 +1404,7 @@ function App() {
           <div className="paper-card p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl paper-title" style={{ color: 'var(--ink)' }}>AI-анализ</h2>
-              <span className="text-xs px-2 py-1 rounded-full font-medium" style={{ background: '#eaf3ee', color: '#0c3b26' }}>
+              <span className="text-xs px-2 py-1 rounded-full font-medium" style={{ background: 'var(--accent-soft)', color: '#0c3b26' }}>
                 {aiDisplayName}
               </span>
             </div>
@@ -1500,7 +1500,7 @@ function App() {
                   disabled={!!analyzing || aiProvider === 'none'}
                   title={action.desc}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition disabled:opacity-50 border"
-                  style={{ background: '#fff', color: '#0c3b26', borderColor: '#9dc6ae' }}
+                  style={{ background: 'var(--paper-raised)', color: '#0c3b26', borderColor: '#9dc6ae' }}
                 >
                   {analyzing === action.key
                     ? `⏳ ${action.label}... ${analyzeElapsed > 0 ? `(${analyzeElapsed}с)` : ''}`
@@ -1518,7 +1518,7 @@ function App() {
 
             {aiResults.full && (
               <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <div className="px-4 py-2 flex justify-between items-center" style={{ background: '#eaf3ee' }}>
+                <div className="px-4 py-2 flex justify-between items-center" style={{ background: 'var(--accent-soft)' }}>
                   <span className="font-semibold text-sm" style={{ color: '#0c3b26' }}>📊 Полный отчёт</span>
                   <button onClick={() => handleCopy(aiResults.full)} className="text-xs" style={{ color: '#1a5c3a' }}>
                     📋 Копировать
@@ -1533,7 +1533,7 @@ function App() {
             {AI_ACTIONS.filter(action => ['tasks', 'keypoints'].includes(action.key)).map(action => (
               aiResults[action.key] && (
                 <div key={action.key} className="border border-gray-200 rounded-lg overflow-hidden mt-4">
-                  <div className="px-4 py-2 flex justify-between items-center" style={{ background: '#eaf3ee' }}>
+                  <div className="px-4 py-2 flex justify-between items-center" style={{ background: 'var(--accent-soft)' }}>
                     <span className="font-semibold text-sm" style={{ color: '#0c3b26' }}>
                       {action.icon} {action.label}
                     </span>
@@ -1739,7 +1739,7 @@ function App() {
                             <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold" style={{ background: '#d1fae5', color: '#065f46' }}>Рекомендуем</span>
                           )}
                           {model.installed && !model.active && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: '#f3f4f6', color: '#374151' }}>Скачана</span>
+                            <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: 'var(--paper-sunken)', color: '#374151' }}>Скачана</span>
                           )}
                         </div>
                         <p className="text-xs text-gray-600 mt-1">{model.description}</p>
@@ -1819,7 +1819,7 @@ function App() {
       {/* Модал настроек / диаризация */}
       {showApiSettings && (
         <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)' }}>
-          <div className="rounded-xl shadow-2xl p-4 w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto" style={{ background: 'var(--paper-raised)', border: '1px solid var(--line)' }}>
+          <div className="rounded-xl shadow-2xl p-4 w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto" style={{ background: 'var(--paper-raised)', border: '1px solid var(--line)' }}>
             <div className="flex justify-between items-center mb-5">
               <h3 className="text-lg" style={{ fontFamily: 'var(--serif)', fontWeight: 600, color: 'var(--ink)' }}>
                 {showAiOnboarding ? 'Первоначальная настройка' : 'Настройки'}
@@ -1877,7 +1877,7 @@ function App() {
                     <span className="text-gray-600">HuggingFace токен: {diarizeStatus.hfToken ? 'сохранён' : 'не задан'}</span>
                   </div>
                   {diarizeStatus.ready && (
-                    <div className="mt-2 text-xs px-3 py-1.5 rounded-lg font-medium" style={{ background: '#eaf3ee', color: '#0c3b26' }}>
+                    <div className="mt-2 text-xs px-3 py-1.5 rounded-lg font-medium" style={{ background: 'var(--accent-soft)', color: '#0c3b26' }}>
                       🎉 Диаризация Community-1 готова к работе
                     </div>
                   )}
