@@ -210,5 +210,5 @@ Write-Host ''
 Write-Host 'Готово.' -ForegroundColor Green
 Write-Host "Страница: https://github.com/Supremeister/Transcription-AI/releases/tag/$tag"
 Write-Host "Тестер:   $baseUrl/Transcriptor-Tester.exe"
-Write-Host "GPU:      $baseUrl/Transcriptor-GPU-Latest.exe ($($sizes['gpu']) МБ)"
-Write-Host "CPU:      $baseUrl/Transcriptor-CPU-Latest.exe ($($sizes['cpu']) МБ)"
+Write-Host "GPU:      $baseUrl/Transcriptor-GPU-Setup-Latest.exe ($($sizes['gpu']) МБ)"
+Write-Host "CPU:      $baseUrl/Transcriptor-CPU-Setup-Latest.exe ($($sizes['cpu']) МБ)"
