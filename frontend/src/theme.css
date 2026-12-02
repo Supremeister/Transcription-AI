@@ -1,0 +1,70 @@
+:root {
+  --paper: #f7f5f0;
+  --paper-raised: #fffdf8;
+  --paper-sunken: #f2eee6;
+  --ink: #1f1d1a;
+  --ink-soft: #57524a;
+  --ink-muted: #8a8377;
+  --line: #e5e0d8;
+  --line-strong: #d8d0c2;
+  --accent: #0c3b26;
+  --accent-soft: #e7efe9;
+  --warn: #8a6414;
+  --serif: Georgia, "Times New Roman", "PT Serif", serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+}
+
+.paper-title,
+.paper-card h2 {
+  font-family: var(--serif);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.paper-card {
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 2px 0 rgba(31, 29, 26, 0.02);
+}
+
+.paper-chip {
+  background: rgba(12, 59, 38, 0.05);
+  color: var(--ink-soft);
+  border: 1px solid var(--line);
+}
+.paper-chip:hover {
+  background: rgba(12, 59, 38, 0.09);
+  color: var(--ink);
+}
+
+.paper-btn {
+  background: var(--accent);
+  color: #fff;
+  border-radius: 8px;
+  font-weight: 600;
+}
+.paper-btn:hover {
+  background: #0f4a30;
+}
+.paper-btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+}
+.paper-btn-ghost:hover {
+  background: var(--paper-sunken);
+}
+
+.paper-drop {
+  border: 1.5px dashed var(--line-strong);
+  background: var(--paper);
+  border-radius: 12px;
+}

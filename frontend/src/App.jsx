@@ -924,31 +924,31 @@ function App() {
       : 'AI';
 
   return (
-    <div className="min-h-screen" style={{ background: '#f0f4f1' }}>
+    <div className="min-h-screen" style={{ background: 'var(--paper)' }}>
       {/* Header */}
-      <header className="relative" style={{ background: '#0c3b26' }}>
-        <div className="absolute right-3 top-3 flex items-center gap-2">
+      <header className="relative" style={{ background: 'var(--paper-raised)', borderBottom: '1px solid var(--line)' }}>
+        <div className="absolute right-3 top-4 flex items-center gap-2">
           {updateReady ? (
             <button
               onClick={() => window.electronAPI?.installUpdate()}
               className="text-xs px-3 py-1 rounded-full font-semibold"
-              style={{ background: '#6ee7a8', color: '#0c3b26' }}
+              style={{ background: 'var(--accent)', color: '#fff' }}
             >
               Обновить и перезапустить
             </button>
           ) : updateState?.status === 'downloading' ? (
-            <span className="text-xs px-3 py-1 rounded-full font-medium" style={{ background: 'rgba(110,231,168,0.16)', color: '#6ee7a8' }}>
+            <span className="text-xs px-3 py-1 rounded-full font-medium" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
               Обновление · {updateState.percent}%
             </span>
           ) : updateAvailable ? (
-            <span className="text-xs px-3 py-1 rounded-full font-medium" style={{ background: 'rgba(251,191,36,0.16)', color: '#fbbf24' }}>
+            <span className="text-xs px-3 py-1 rounded-full font-medium" style={{ background: 'rgba(138,100,20,0.12)', color: 'var(--warn)' }}>
               Доступно обновление · v{updateAvailable.version}
             </span>
           ) : null}
           <span
             className="text-xs px-3 py-1 rounded-full font-medium"
             title={appInfo?.logFile ? `Лог: ${appInfo.logFile}` : undefined}
-            style={{ background: 'rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.75)' }}
+            style={{ background: 'rgba(12,59,38,0.05)', color: 'var(--ink-soft)' }}
           >
             v{appInfo?.version || '—'} · {appInfo?.variant === 'cpu' ? 'CPU' : 'GPU'}
           </span>
@@ -956,16 +956,16 @@ function App() {
         <div className="max-w-6xl mx-auto px-4 py-3 text-center">
           <div className="flex items-center justify-center gap-2">
             <ChipIcon />
-            <h1 className="text-2xl font-bold tracking-tight text-white">Транскрибатор</h1>
+            <h1 className="text-3xl tracking-tight" style={{ fontFamily: 'var(--serif)', fontWeight: 600, color: 'var(--ink)' }}>Транскрибатор</h1>
           </div>
-          <p className="mt-0.5 text-[11px] tracking-widest uppercase" style={{ color: 'rgba(255,255,255,0.45)' }}>Speech to Text · AI Analysis</p>
+          <p className="mt-1 text-[10px] tracking-[0.18em]" style={{ color: 'var(--ink-muted)' }}>SPEECH TO TEXT · AI ANALYSIS</p>
           <div className="mt-2 flex justify-center items-center gap-3 flex-wrap">
             {loading ? (
-              <span className="text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>Запускаем сервис…</span>
+              <span className="text-xs" style={{ color: 'var(--ink-muted)' }}>Запускаем сервис…</span>
             ) : backendReady ? (
-              <span className="text-xs font-medium" style={{ color: '#6ee7a8' }}>● Сервер готов</span>
+              <span className="text-xs font-medium" style={{ color: 'var(--accent)' }}>● Сервер готов</span>
             ) : (
-              <span className="text-red-400 text-xs font-medium">● Сервер недоступен</span>
+              <span className="text-xs font-medium" style={{ color: '#b3261e' }}>● Сервер недоступен</span>
             )}
             {backendReady && asrDevice && (
               <span className="text-xs font-medium" style={{ color: asrDevice === 'cuda' ? '#6ee7a8' : 'rgba(255,255,255,0.6)' }}>
@@ -982,7 +982,7 @@ function App() {
               </span>
             )}
             {backendReady && aiProvider !== 'none' && (
-              <span className="text-xs font-medium" style={{ color: '#6ee7a8' }}>
+              <span className="text-xs font-medium" style={{ color: 'var(--accent)' }}>
                 ● AI · {aiDisplayName}
               </span>
             )}
@@ -1010,7 +1010,7 @@ function App() {
                 target="_blank"
                 rel="noreferrer"
                 className="text-xs px-3 py-1 rounded-full font-medium transition"
-                style={{ background: 'rgba(41,182,246,0.2)', color: '#29b6f6', border: '1px solid rgba(41,182,246,0.4)', textDecoration: 'none' }}
+                style={{ background: 'rgba(12,59,38,0.05)', color: 'var(--ink-soft)', border: '1px solid var(--line)', textDecoration: 'none' }}
               >
                 ✈️ {botUsername}
               </a>
@@ -1018,14 +1018,14 @@ function App() {
             <button
               onClick={openModels}
               className="text-xs px-3 py-1 rounded-full font-medium transition"
-              style={{ background: 'rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.2)' }}
+              style={{ background: 'rgba(12,59,38,0.05)', color: 'var(--ink-soft)', border: '1px solid var(--line)' }}
             >
               🧠 Модели
             </button>
             <button
               onClick={() => { setShowApiSettings(true); checkDiarizeStatus(); }}
               className="text-xs px-3 py-1 rounded-full font-medium transition"
-              style={{ background: 'rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.2)' }}
+              style={{ background: 'rgba(12,59,38,0.05)', color: 'var(--ink-soft)', border: '1px solid var(--line)' }}
             >
               ⚙️ Настройки
             </button>
@@ -1046,13 +1046,13 @@ function App() {
         )}
 
 
-        <div className="bg-white rounded-xl shadow-lg p-5 mb-3">
-          <h2 className="text-xl font-bold mb-3 text-gray-800">Загрузить аудио</h2>
+        <div className="paper-card p-5 mb-3">
+          <h2 className="paper-title text-xl mb-3" style={{ color: 'var(--ink)' }}>Загрузить аудио</h2>
 
           {/* Язык */}
           <div className="mb-3">
             <label className="block text-sm font-medium text-gray-700 mb-2">Язык аудио</label>
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium" style={{ background: '#0c3b26', color: '#fff', borderColor: '#0c3b26' }}>
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium" style={{ background: 'var(--paper-raised)', color: 'var(--ink)', borderColor: 'var(--line-strong)' }}>
               <svg width="20" height="14" viewBox="0 0 20 14" xmlns="http://www.w3.org/2000/svg" className="rounded-sm overflow-hidden flex-shrink-0">
                 <rect width="20" height="14" fill="#fff"/>
                 <rect y="4.67" width="20" height="4.67" fill="#0039A6"/>
@@ -1219,7 +1219,7 @@ function App() {
           </div>
         )}
         {transcript && (
-          <div className="bg-white rounded-xl shadow-lg p-5 mb-3">
+          <div className="paper-card p-5 mb-3">
             <h2 className="text-xl font-bold mb-4 text-gray-800">
               📄 Транскрипция
               {speakersTotal > 0 && (
@@ -1341,7 +1341,7 @@ function App() {
                   handleCopy(text);
                 }}
                 className="text-white font-semibold py-2 px-4 rounded-lg transition text-sm"
-                style={{ background: '#0c3b26' }}
+                style={{ background: 'var(--accent)' }}
               >
                 {copied ? '✅ Скопировано!' : '📋 Копировать'}
               </button>
@@ -1608,7 +1608,7 @@ function App() {
                               onClick={() => moderateProposal(proposal, 'approve')}
                               disabled={proposalBusy === proposal.id || !draft.projectId || !draft.task?.trim()}
                               className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white disabled:opacity-50"
-                              style={{ background: '#0c3b26' }}
+                              style={{ background: 'var(--accent)' }}
                             >
                               {proposalBusy === proposal.id ? 'Сохраняем...' : '✓ Записать задачу'}
                             </button>
@@ -1657,7 +1657,7 @@ function App() {
             />
             <div className="mt-4 flex justify-end gap-2">
               <button onClick={() => setShowProfile(false)} className="px-4 py-2 text-sm text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50">Отмена</button>
-              <button onClick={saveProfile} className="px-4 py-2 text-sm text-white rounded-lg font-medium" style={{ background: '#0c3b26' }}>Сохранить</button>
+              <button onClick={saveProfile} className="px-4 py-2 text-sm text-white rounded-lg font-medium" style={{ background: 'var(--accent)' }}>Сохранить</button>
             </div>
           </div>
         </div>
@@ -1666,9 +1666,9 @@ function App() {
       {/* Модал моделей: пул отдельно от приложения */}
       {showModels && (
         <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)' }}>
-          <div className="bg-white rounded-xl shadow-2xl p-5 w-full max-w-2xl mx-4 max-h-[88vh] overflow-y-auto">
+          <div className="w-full max-w-2xl mx-4 max-h-[88vh] overflow-y-auto p-5" style={{ background: 'var(--paper-raised)', border: '1px solid var(--line)', borderRadius: 16 }}>
             <div className="flex justify-between items-center mb-2">
-              <h3 className="text-lg font-bold text-gray-800">🧠 Модели распознавания</h3>
+              <h3 className="text-lg" style={{ fontFamily: 'var(--serif)', fontWeight: 600, color: 'var(--ink)' }}>Модели распознавания</h3>
               <button onClick={() => setShowModels(false)} className="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
             </div>
             <p className="text-xs text-gray-500 mb-4">
@@ -1692,8 +1692,8 @@ function App() {
                     key={model.id}
                     className="rounded-xl border p-4"
                     style={{
-                      borderColor: model.active ? '#0c3b26' : '#e5e7eb',
-                      background: model.active ? '#eaf3ee' : '#fff',
+                      borderColor: model.active ? 'var(--accent)' : 'var(--line)',
+                      background: model.active ? 'var(--accent-soft)' : 'var(--paper-raised)',
                     }}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -1891,7 +1891,7 @@ function App() {
                     onClick={saveHfToken}
                     disabled={!hfTokenDraft.startsWith('hf_')}
                     className="px-4 py-1.5 text-sm text-white rounded-lg font-medium disabled:opacity-40"
-                    style={{ background: '#0c3b26' }}
+                    style={{ background: 'var(--accent)' }}
                   >
                     {hfTokenSaved ? '✅ Сохранён!' : 'Сохранить токен'}
                   </button>
@@ -1983,7 +1983,7 @@ function App() {
                 onClick={saveAgentSettings}
                 disabled={configSaving || (aiModeDraft === 'custom-api' && !apiKeyDraft && !appConfig?.apiKeyConfigured)}
                 className="mt-4 w-full px-4 py-2 text-sm text-white rounded-lg font-medium disabled:opacity-40"
-                style={{ background: '#0c3b26' }}
+                style={{ background: 'var(--accent)' }}
               >
                 {configSaving ? 'Сохраняем...' : aiModeDraft === 'pi' ? 'Сохранить и открыть вход в Pi' : 'Сохранить сторонний API'}
               </button>
@@ -2070,7 +2070,7 @@ function App() {
             )}
 
             {!showAiOnboarding && <div className="flex justify-end">
-              <button onClick={() => setShowApiSettings(false)} className="px-4 py-2 text-sm text-white rounded-lg font-medium" style={{ background: '#0c3b26' }}>
+              <button onClick={() => setShowApiSettings(false)} className="px-4 py-2 text-sm text-white rounded-lg font-medium" style={{ background: 'var(--accent)' }}>
                 Закрыть
               </button>
             </div>}
@@ -2078,9 +2078,9 @@ function App() {
         </div>
       )}
 
-      <footer className="mt-12 py-5 text-white" style={{ background: '#0c3b26' }}>
+      <footer className="mt-12 py-5" style={{ background: 'var(--paper-raised)', borderTop: '1px solid var(--line)' }}>
         <div className="max-w-6xl mx-auto px-4 text-center text-sm">
-          <p style={{ color: 'rgba(255,255,255,0.45)' }}>Developed by <span className="font-medium" style={{ color: 'rgba(255,255,255,0.75)' }}>Supremeister</span></p>
+          <p style={{ color: 'var(--ink-muted)' }}>Developed by <span className="font-medium" style={{ color: 'var(--ink-soft)' }}>Supremeister</span></p>
         </div>
       </footer>
     </div>
