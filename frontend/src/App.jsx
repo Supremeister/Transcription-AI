@@ -1836,13 +1836,44 @@ function App() {
                     Папка логов
                   </button>
                 </div>
-                {updateState?.status === 'uptodate' && (
-                  <p className="text-xs text-emerald-700 mt-2">Установлена последняя версия.</p>
-                )}
-                {updateState?.status === 'disabled' && (
-                  <p className="text-xs text-gray-500 mt-2">Автообновление отключено в этой сборке.</p>
-                )}
-                {updateError && <p className="text-xs text-red-600 mt-2">{updateError}</p>}
+                {(() => {
+                  const status = updateState?.status;
+                  if (updateError) {
+                    return <p className="text-xs text-red-600 mt-2">Не удалось проверить: {updateError}</p>;
+                  }
+                  if (status === 'checking') {
+                    return <p className="text-xs text-gray-500 mt-2">Проверяем обновления…</p>;
+                  }
+                  if (status === 'uptodate') {
+                    return <p className="text-xs text-emerald-700 mt-2">Установлена последняя версия.</p>;
+                  }
+                  if (status === 'available' || status === 'downloading') {
+                    return (
+                      <p className="text-xs mt-2" style={{ color: '#1d4ed8' }}>
+                        Доступна версия {updateState.version}
+                        {status === 'downloading' ? ` — скачивается ${updateState.percent}%` : ' — начинаем скачивание'}.
+                      </p>
+                    );
+                  }
+                  if (status === 'ready') {
+                    return (
+                      <div className="flex items-center gap-3 mt-2">
+                        <p className="text-xs text-emerald-700">Версия {updateState.version} скачана.</p>
+                        <button
+                          onClick={() => window.electronAPI?.installUpdate()}
+                          className="text-xs px-3 py-1.5 rounded-lg font-semibold"
+                          style={{ background: '#0c3b26', color: '#fff' }}
+                        >
+                          Обновить и перезапустить
+                        </button>
+                      </div>
+                    );
+                  }
+                  if (status === 'disabled') {
+                    return <p className="text-xs text-gray-500 mt-2">Автообновление отключено в этой сборке.</p>;
+                  }
+                  return <p className="text-xs text-gray-500 mt-2">Проверка при запуске и раз в 4 часа.</p>;
+                })()}
                 {diagPath && (
                   <p className="text-xs text-emerald-700 mt-2 break-all">
                     Отчёт сохранён: {diagPath}
