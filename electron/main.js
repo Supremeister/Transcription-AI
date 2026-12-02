@@ -440,6 +440,55 @@ async function checkForUpdatesManually() {
   return currentUpdateState();
 }
 
+function dirBytes(dir) {
+  let total = 0;
+  const stack = [dir];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    let entries = [];
+    try { entries = fs.readdirSync(current, { withFileTypes: true }); } catch { continue; }
+    for (const entry of entries) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) { stack.push(full); continue; }
+      try { total += fs.statSync(full).size; } catch (e) {}
+    }
+  }
+  return total;
+}
+
+// Модели: GigaAM (~426 МБ) в .cache\gigaam, RUPunct (~652 МБ) в кеше HuggingFace.
+// Точный процент сервис не сообщает, поэтому считаем по размеру файлов на диске.
+const MODEL_TOTAL_BYTES = 1080 * 1024 * 1024;
+
+function modelProgress() {
+  const home = process.env.USERPROFILE || '';
+  const gigaamBytes = dirBytes(path.join(home, '.cache', 'gigaam'));
+  const hub = path.join(home, '.cache', 'huggingface', 'hub');
+  const punctuationBytes = dirBytes(path.join(hub, 'models--RUPunct--RUPunct_medium'));
+  const diarizationBytes = dirBytes(path.join(hub, 'models--pyannote--speaker-diarization-community-1'))
+    + dirBytes(path.join(hub, 'models--pyannote--segmentation-3.0'));
+
+  const bytes = gigaamBytes + punctuationBytes;
+  const percent = Math.max(0, Math.min(100, Math.round((bytes / MODEL_TOTAL_BYTES) * 100)));
+
+  let stage = 'Скачиваем модели';
+  if (gigaamBytes < 400 * 1024 * 1024) stage = 'Скачиваем модель распознавания';
+  else if (punctuationBytes < 600 * 1024 * 1024) stage = 'Скачиваем модель пунктуации';
+  else stage = 'Загружаем модель в память';
+
+  return {
+    bytes,
+    total: MODEL_TOTAL_BYTES,
+    percent,
+    stage,
+    gigaamBytes,
+    punctuationBytes,
+    diarizationBytes,
+  };
+}
+
+ipcMain.handle('get-model-progress', () => modelProgress());
+
 function readTail(file, maxBytes) {
   try {
     const stat = fs.statSync(file);

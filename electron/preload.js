@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('update-state', (_, state) => callback(state));
   },
   getAppInfo: () => ipcRenderer.invoke('get-app-info'),
+  getModelProgress: () => ipcRenderer.invoke('get-model-progress'),
   checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
   installUpdate: () => ipcRenderer.invoke('install-update'),
   saveDiagnostics: () => ipcRenderer.invoke('save-diagnostics'),

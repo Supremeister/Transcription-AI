@@ -1,7 +1,7 @@
-{
+﻿{
   "name": "transcriptor",
-  "version": "1.0.10",
-  "description": "Локальный транскрибатор на GigaAM v3 RNNT",
+  "version": "1.0.11",
+  "description": "Р›РѕРєР°Р»СЊРЅС‹Р№ С‚СЂР°РЅСЃРєСЂРёР±Р°С‚РѕСЂ РЅР° GigaAM v3 RNNT",
   "author": "Supremeister",
   "repository": {
     "type": "git",
@@ -18,7 +18,7 @@
   },
   "build": {
     "appId": "com.transcriptor.app",
-    "productName": "Транскрибатор",
+    "productName": "РўСЂР°РЅСЃРєСЂРёР±Р°С‚РѕСЂ",
     "directories": {
       "output": "../dist-exe"
     },
@@ -85,7 +85,7 @@
       "installerHeaderIcon": "resources/icon.ico",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Транскрибатор",
+      "shortcutName": "РўСЂР°РЅСЃРєСЂРёР±Р°С‚РѕСЂ",
       "artifactName": "Transcriptor-Setup-${version}.exe",
       "deleteAppDataOnUninstall": false,
       "include": "nsis/installer.nsh"

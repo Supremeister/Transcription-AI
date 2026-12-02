@@ -107,6 +107,8 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [startupFailed, setStartupFailed] = useState(false);
   const [asrWaitSeconds, setAsrWaitSeconds] = useState(0);
+  const [modelProgress, setModelProgress] = useState(null);
+  const [modelStalled, setModelStalled] = useState(false);
   const [audioFile, setAudioFile] = useState(null);
   const [transcribing, setTranscribing] = useState(false);
   const [status, setStatus] = useState('');
@@ -448,6 +450,31 @@ function App() {
     if (!backendReady || asrReady) { setAsrWaitSeconds(0); return; }
     const id = setInterval(() => setAsrWaitSeconds(value => value + 1), 1000);
     return () => clearInterval(id);
+  }, [backendReady, asrReady]);
+
+  // Прогресс скачивания моделей: считаем по размеру кеша на диске
+  useEffect(() => {
+    if (!backendReady || asrReady) { setModelStalled(false); return; }
+    let cancelled = false;
+    let lastPercent = -1;
+    let lastChange = Date.now();
+    const tick = async () => {
+      if (cancelled) return;
+      try {
+        const progress = await window.electronAPI?.getModelProgress?.();
+        if (progress) {
+          if (progress.percent !== lastPercent) {
+            lastPercent = progress.percent;
+            lastChange = Date.now();
+          }
+          setModelProgress(progress);
+          setModelStalled(progress.percent < 100 && Date.now() - lastChange > 90000);
+        }
+      } catch {}
+      if (!cancelled) setTimeout(tick, 3000);
+    };
+    tick();
+    return () => { cancelled = true; };
   }, [backendReady, asrReady]);
 
   const handleFileChange = (e) => {
@@ -1090,12 +1117,20 @@ function App() {
               <div style={{ background: '#eaf3ee', borderRadius: 8, overflow: 'hidden', height: 8 }}>
                 <div style={{
                   height: '100%', background: '#0c3b26', borderRadius: 8,
-                  width: '40%', animation: 'pulse-bar 1.5s ease-in-out infinite'
+                  width: `${modelProgress?.percent ?? 0}%`,
+                  transition: 'width 0.6s ease'
                 }} />
               </div>
-              <p className="text-xs text-center mt-1" style={{ color: '#9ca3af' }}>
-                {asrWaitSeconds > 0 ? `Загружаем модель… прошло ${asrWaitSeconds} с. ` : 'Загружаем модель… '}
-                Первый запуск занимает несколько минут. Загрузку можно прервать — она продолжится с того же места.
+              <p className="text-xs text-center mt-1" style={{ color: '#6b7280' }}>
+                {modelProgress
+                  ? `${modelProgress.stage} · ${modelProgress.percent}% · ${Math.round(modelProgress.bytes / 1048576)} из ${Math.round(modelProgress.total / 1048576)} МБ`
+                  : 'Проверяем модели…'}
+                {asrWaitSeconds > 0 ? ` · ${asrWaitSeconds} с` : ''}
+              </p>
+              <p className="text-xs text-center" style={{ color: '#9ca3af' }}>
+                {modelStalled
+                  ? 'Загрузка не двигается больше минуты — проверьте интернет и файрвол. Приложение можно закрыть: скачивание продолжится с того же места.'
+                  : 'Первый запуск скачивает модели один раз. Можно прервать — продолжится с того же места.'}
               </p>
               {asrStartupError && (
                 <p className="text-xs text-red-600 mt-2">{asrStartupError}</p>
