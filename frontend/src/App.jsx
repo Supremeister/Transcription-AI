@@ -285,6 +285,53 @@ function App() {
   const openProfile = () => { setProfileDraft(userProfile); setShowProfile(true); };
   const saveProfile = () => { localStorage.setItem('userProfile', profileDraft); setUserProfile(profileDraft); setShowProfile(false); };
 
+  // Пул моделей: веса лежат отдельно от приложения, оболочка управляет ими.
+  const [showModels, setShowModels] = useState(false);
+  const [models, setModels] = useState([]);
+  const [modelsBusy, setModelsBusy] = useState('');
+  const [modelsError, setModelsError] = useState('');
+  const [modelsProgress, setModelsProgress] = useState({});
+
+  const refreshModels = async () => {
+    try {
+      const list = await window.electronAPI?.listModels?.();
+      if (Array.isArray(list)) setModels(list);
+    } catch (e) {
+      setModelsError(e?.message || 'Не удалось получить список моделей');
+    }
+  };
+
+  useEffect(() => {
+    const unsubscribe = window.electronAPI?.onModelsProgress?.((payload) => {
+      setModelsProgress(prev => ({ ...prev, [payload.id]: payload }));
+      if (payload.percent === 100 || String(payload.stage || '').startsWith('Ошибка')) {
+        refreshModels();
+      }
+    });
+    return () => { if (unsubscribe) unsubscribe(); };
+  }, []);
+
+  const openModels = () => { setShowModels(true); setModelsError(''); refreshModels(); };
+
+  const runModelAction = async (action, modelId) => {
+    setModelsBusy(modelId);
+    setModelsError('');
+    try {
+      let list = null;
+      if (action === 'download') list = await window.electronAPI.downloadModel(modelId);
+      if (action === 'delete') list = await window.electronAPI.deleteModel(modelId);
+      if (action === 'activate') {
+        await window.electronAPI.setActiveModel(modelId);
+        list = await window.electronAPI.listModels();
+      }
+      if (Array.isArray(list)) setModels(list);
+    } catch (e) {
+      setModelsError(e?.message || 'Действие не выполнено');
+    } finally {
+      setModelsBusy('');
+    }
+  };
+
   // История сессий
   const getHistory = () => { try { return JSON.parse(localStorage.getItem('analysisHistory') || '[]'); } catch { return []; } };
   const addToHistory = (filename, summary) => {
@@ -969,6 +1016,13 @@ function App() {
               </a>
             )}
             <button
+              onClick={openModels}
+              className="text-xs px-3 py-1 rounded-full font-medium transition"
+              style={{ background: 'rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.2)' }}
+            >
+              🧠 Модели
+            </button>
+            <button
               onClick={() => { setShowApiSettings(true); checkDiarizeStatus(); }}
               className="text-xs px-3 py-1 rounded-full font-medium transition"
               style={{ background: 'rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.2)' }}
@@ -1604,6 +1658,127 @@ function App() {
             <div className="mt-4 flex justify-end gap-2">
               <button onClick={() => setShowProfile(false)} className="px-4 py-2 text-sm text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50">Отмена</button>
               <button onClick={saveProfile} className="px-4 py-2 text-sm text-white rounded-lg font-medium" style={{ background: '#0c3b26' }}>Сохранить</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Модал моделей: пул отдельно от приложения */}
+      {showModels && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)' }}>
+          <div className="bg-white rounded-xl shadow-2xl p-5 w-full max-w-2xl mx-4 max-h-[88vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-2">
+              <h3 className="text-lg font-bold text-gray-800">🧠 Модели распознавания</h3>
+              <button onClick={() => setShowModels(false)} className="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
+            </div>
+            <p className="text-xs text-gray-500 mb-4">
+              Модели хранятся отдельно от приложения. Активная загружается в память при запуске; скачанные можно удалять и менять местами.
+            </p>
+            {modelsError && (
+              <p className="text-xs text-red-600 mb-3">{modelsError}</p>
+            )}
+            <div className="space-y-3">
+              {models.length === 0 && (
+                <p className="text-sm text-gray-500">Загружаем список…</p>
+              )}
+              {models.map((model) => {
+                const progress = modelsProgress[model.id];
+                const busy = modelsBusy === model.id;
+                const downloading = progress
+                  && progress.percent < 100
+                  && !String(progress.stage || '').startsWith('Ошибка');
+                return (
+                  <div
+                    key={model.id}
+                    className="rounded-xl border p-4"
+                    style={{
+                      borderColor: model.active ? '#0c3b26' : '#e5e7eb',
+                      background: model.active ? '#eaf3ee' : '#fff',
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-semibold text-gray-900">{model.title}</span>
+                          {model.active && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold" style={{ background: '#0c3b26', color: '#fff' }}>Активна</span>
+                          )}
+                          {model.recommended && !model.active && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold" style={{ background: '#d1fae5', color: '#065f46' }}>Рекомендуем</span>
+                          )}
+                          {model.installed && !model.active && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: '#f3f4f6', color: '#374151' }}>Скачана</span>
+                          )}
+                        </div>
+                        <p className="text-xs text-gray-600 mt-1">{model.description}</p>
+                        <p className="text-xs text-gray-400 mt-1">
+                          {model.sizeMb} МБ · {model.language}
+                          {model.id.startsWith('v4') || model.id.startsWith('multilingual')
+                            ? ' · пунктуация и регистр внутри'
+                            : ' · нужна отдельная модель пунктуации'}
+                        </p>
+                      </div>
+                      <div className="flex flex-col gap-1.5 shrink-0">
+                        {model.active ? (
+                          <span className="text-xs text-emerald-700 font-medium px-2 py-1">Используется</span>
+                        ) : (
+                          <>
+                            {model.installed && (
+                              <button
+                                onClick={() => runModelAction('activate', model.id)}
+                                disabled={busy}
+                                className="text-xs px-3 py-1.5 rounded-lg font-semibold disabled:opacity-50"
+                                style={{ background: '#0c3b26', color: '#fff' }}
+                              >
+                                {busy ? 'Переключаем…' : 'Выбрать'}
+                              </button>
+                            )}
+                            {!model.installed && (
+                              <button
+                                onClick={() => runModelAction('download', model.id)}
+                                disabled={busy || downloading}
+                                className="text-xs px-3 py-1.5 rounded-lg font-semibold disabled:opacity-50"
+                                style={{ background: '#0c3b26', color: '#fff' }}
+                              >
+                                {busy || downloading ? 'Скачиваем…' : 'Скачать'}
+                              </button>
+                            )}
+                            {model.installed && (
+                              <button
+                                onClick={() => runModelAction('delete', model.id)}
+                                disabled={busy || downloading}
+                                className="text-xs px-3 py-1.5 rounded-lg border border-gray-300 text-gray-700 disabled:opacity-50"
+                              >
+                                Удалить
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    {progress && (downloading || String(progress.stage || '').startsWith('Ошибка')) && (
+                      <div className="mt-3">
+                        <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                          <div
+                            style={{
+                              width: `${Math.max(0, Math.min(100, progress.percent || 0))}%`,
+                              height: '100%',
+                              background: String(progress.stage || '').startsWith('Ошибка') ? '#dc2626' : '#0c3b26',
+                              transition: 'width 0.3s',
+                            }}
+                          />
+                        </div>
+                        <p className="text-xs text-gray-500 mt-1">
+                          {progress.stage}
+                          {progress.total > 0 && progress.percent < 100
+                            ? ` · ${Math.round((progress.received || 0) / 1048576)} из ${Math.round(progress.total / 1048576)} МБ`
+                            : ''}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

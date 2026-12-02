@@ -23,6 +23,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getModelProgress: () => ipcRenderer.invoke('get-model-progress'),
   getActiveModel: () => ipcRenderer.invoke('get-active-model'),
   setActiveModel: (modelId) => ipcRenderer.invoke('set-active-model', modelId),
+  listModels: () => ipcRenderer.invoke('models:list'),
+  downloadModel: (modelId) => ipcRenderer.invoke('models:download', modelId),
+  deleteModel: (modelId) => ipcRenderer.invoke('models:delete', modelId),
+  onModelsProgress: (callback) => {
+    const handler = (_event, payload) => callback(payload);
+    ipcRenderer.on('models:progress', handler);
+    return () => ipcRenderer.removeListener('models:progress', handler);
+  },
   checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
   installUpdate: () => ipcRenderer.invoke('install-update'),
   saveDiagnostics: () => ipcRenderer.invoke('save-diagnostics'),

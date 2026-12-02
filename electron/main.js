@@ -3,6 +3,7 @@ const path = require('path');
 const { spawn, spawnSync, execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
+const https = require('https');
 const { autoUpdater } = require('electron-updater');
 
 let mainWindow = null;
@@ -563,6 +564,192 @@ function modelProgress() {
   };
 }
 
+// ─── Пул моделей ────────────────────────────────────────────────────────────
+// Веса лежат отдельно от приложения, в кеше GigaAM. Оболочка только управляет
+// пулом: скачивает, удаляет и переключает активную модель.
+const GIGAAM_CDN = 'https://cdn.chatwm.opensmodel.sberdevices.ru/GigaAM';
+const DUAL_TOKENIZER_MODELS = new Set(['v4_rnnt', 'multilingual_v2_rnnt']);
+const MODEL_CATALOG = [
+  {
+    id: 'v4_rnnt',
+    title: 'GigaAM v4 RNNT',
+    sizeMb: 464,
+    language: 'Русский, английский',
+    description: 'Новое поколение: точнее v3, пунктуация и регистр внутри модели.',
+    recommended: true,
+  },
+  {
+    id: 'v4_ctc',
+    title: 'GigaAM v4 CTC',
+    sizeMb: 451,
+    language: 'Русский, английский',
+    description: 'То же поколение, чуть быстрее и компактнее, качество близко к RNNT.',
+  },
+  {
+    id: 'v3_rnnt',
+    title: 'GigaAM v3 RNNT',
+    sizeMb: 426,
+    language: 'Русский',
+    description: 'Предыдущее поколение. Для пунктуации нужна отдельная модель RUPunct.',
+  },
+  {
+    id: 'multilingual_v2_rnnt',
+    title: 'GigaAM Multilingual v2',
+    sizeMb: 1502,
+    language: '21 язык',
+    description: 'Для записей не только на русском: языки СНГ и Европы.',
+  },
+];
+const modelDownloads = new Map();
+
+function modelsDir() {
+  return path.join(process.env.USERPROFILE || '', '.cache', 'gigaam');
+}
+
+function fileSizeSafe(filePath) {
+  try { return fs.statSync(filePath).size; } catch (e) { return 0; }
+}
+
+function modelFileNames(id) {
+  const names = [`${id}.ckpt`];
+  if (DUAL_TOKENIZER_MODELS.has(id)) {
+    names.push(`${id}_raw_tokenizer.model`, `${id}_e2e_tokenizer.model`);
+  } else {
+    names.push(`${id}_tokenizer.model`);
+  }
+  return names;
+}
+
+function broadcastModelProgress(payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('models:progress', payload);
+  }
+}
+
+function listModels() {
+  const dir = modelsDir();
+  const active = readActiveModel();
+  return MODEL_CATALOG.map(model => {
+    const checkpoint = path.join(dir, `${model.id}.ckpt`);
+    const sizeBytes = fileSizeSafe(checkpoint);
+    const expected = model.sizeMb * 1024 * 1024;
+    const tokenizersReady = modelFileNames(model.id)
+      .slice(1)
+      .every(name => fs.existsSync(path.join(dir, name)));
+    return {
+      ...model,
+      active: model.id === active,
+      // Токенизаторы крошечные и при необходимости докачиваются при загрузке
+      // модели, поэтому «скачана» определяем по полному файлу весов.
+      installed: sizeBytes >= expected * 0.97,
+      sizeBytes,
+      expectedBytes: expected,
+      tokenizersReady,
+    };
+  });
+}
+
+function downloadTo(url, destPath, onChunk) {
+  const partial = `${destPath}.part`;
+  return new Promise((resolve, reject) => {
+    let attempt = 0;
+    const run = () => {
+      attempt += 1;
+      const existing = fileSizeSafe(partial);
+      const headers = existing > 0 ? { Range: `bytes=${existing}-` } : {};
+      const request = https.get(url, { headers, timeout: 60000 }, response => {
+        if ([301, 302, 307, 308].includes(response.statusCode)) {
+          response.resume();
+          downloadTo(response.headers.location, destPath, onChunk).then(resolve, reject);
+          return;
+        }
+        if (response.statusCode !== 200 && response.statusCode !== 206) {
+          response.resume();
+          if (attempt < 4) return setTimeout(run, 2000 * attempt);
+          return reject(new Error(`HTTP ${response.statusCode}`));
+        }
+        const total = Number(response.headers['content-length'] || 0) + existing;
+        const appending = existing > 0 && response.statusCode === 206;
+        const stream = fs.createWriteStream(partial, { flags: appending ? 'a' : 'w' });
+        let received = appending ? existing : 0;
+        response.on('data', chunk => {
+          received += chunk.length;
+          if (onChunk) onChunk(received, total);
+        });
+        response.pipe(stream);
+        stream.on('finish', () => {
+          try {
+            fs.renameSync(partial, destPath);
+            resolve();
+          } catch (error) {
+            reject(error);
+          }
+        });
+        stream.on('error', reject);
+        response.on('error', reject);
+      });
+      request.on('timeout', () => request.destroy(new Error('timeout')));
+      request.on('error', error => {
+        if (attempt < 4) setTimeout(run, 2000 * attempt);
+        else reject(error);
+      });
+    };
+    run();
+  });
+}
+
+async function downloadModel(modelId) {
+  const model = MODEL_CATALOG.find(item => item.id === modelId);
+  if (!model) throw new Error('Неизвестная модель');
+  if (modelDownloads.has(modelId)) return listModels();
+
+  const dir = modelsDir();
+  fs.mkdirSync(dir, { recursive: true });
+  const [checkpoint, ...tokenizers] = modelFileNames(modelId);
+  const expected = model.sizeMb * 1024 * 1024;
+  const token = { cancelled: false };
+  modelDownloads.set(modelId, token);
+
+  try {
+    broadcastModelProgress({ id: modelId, stage: 'Скачиваем модель', percent: 0, received: 0, total: expected });
+    await downloadTo(`${GIGAAM_CDN}/${checkpoint}`, path.join(dir, checkpoint), (received, total) => {
+      const size = total || expected;
+      broadcastModelProgress({
+        id: modelId,
+        stage: 'Скачиваем модель',
+        received,
+        total: size,
+        percent: Math.min(99, Math.round((received / size) * 100)),
+      });
+    });
+
+    for (const name of tokenizers) {
+      try {
+        await downloadTo(`${GIGAAM_CDN}/${name}`, path.join(dir, name));
+      } catch (error) {
+        log(`Токенизатор ${name} не скачался: ${error.message}`);
+      }
+    }
+
+    broadcastModelProgress({ id: modelId, stage: 'Готово', percent: 100, received: expected, total: expected });
+    return listModels();
+  } finally {
+    modelDownloads.delete(modelId);
+  }
+}
+
+function deleteModel(modelId) {
+  if (!MODEL_CATALOG.some(item => item.id === modelId)) throw new Error('Неизвестная модель');
+  if (modelId === readActiveModel()) throw new Error('Нельзя удалить активную модель');
+  const dir = modelsDir();
+  for (const name of modelFileNames(modelId)) {
+    for (const file of [name, `${name}.part`]) {
+      try { fs.unlinkSync(path.join(dir, file)); } catch (e) {}
+    }
+  }
+  return listModels();
+}
+
 ipcMain.handle('get-model-progress', () => modelProgress());
 
 function readTail(file, maxBytes) {
@@ -706,10 +893,27 @@ ipcMain.handle('get-bot-username', () => botUsername);
 
 ipcMain.handle('get-active-model', () => readActiveModel());
 
+ipcMain.handle('models:list', () => listModels());
+
+ipcMain.handle('models:download', (_event, modelId) => {
+  const id = String(modelId || '');
+  downloadModel(id).catch(error => {
+    log(`Скачивание модели ${id} не удалось: ${error.message}`);
+    broadcastModelProgress({ id, stage: `Ошибка: ${error.message}`, percent: 0 });
+  });
+  return listModels();
+});
+
+ipcMain.handle('models:delete', async (_event, modelId) => deleteModel(String(modelId || '')));
+
 ipcMain.handle('set-active-model', async (_event, modelId) => {
   const id = String(modelId || '').trim();
-  if (!/^[a-z0-9_]+$/.test(id)) {
-    throw new Error('Некорректный идентификатор модели');
+  const model = listModels().find(item => item.id === id);
+  if (!model) {
+    throw new Error('Неизвестная модель');
+  }
+  if (!model.installed) {
+    throw new Error('Сначала скачайте модель');
   }
   writeActiveModel(id);
   log(`Переключаем модель на ${id}`);
