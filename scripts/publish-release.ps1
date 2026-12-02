@@ -172,16 +172,39 @@ $Notes
 "@
 [System.IO.File]::WriteAllText($notesFile, $notesText, (New-Object System.Text.UTF8Encoding($false)))
 
-$ghArgs = @('release', 'create', $tag, '--title', "Транскрибатор $version", '--notes-file', $notesFile)
+$tagArgs = @('release', 'create', $tag, '--title', "Транскрибатор $version", '--notes-file', $notesFile)
 $commit = (& git rev-parse HEAD).Trim()
-$ghArgs += @('--target', $commit)
-if ($Draft) { $ghArgs += '--draft' }
-$ghArgs += $assets
-$ghArgs += $tester
+$tagArgs += @('--target', $commit)
+if ($Draft) { $tagArgs += '--draft' }
 
-Write-Host "Создаём релиз $tag и загружаем файлы (это может занять время)..." -ForegroundColor Cyan
-& gh @ghArgs | Out-Host
+# Сначала мелкие файлы: обрыв на гигабайтах не должен ломать создание релиза.
+$smallAssets = @()
+foreach ($build in $builds) {
+  $smallAssets += (Join-Path $out ("{0}-{1}.exe.blockmap" -f $build.name, $version))
+  $smallAssets += (Join-Path $out $build.yml)
+}
+$smallAssets += $manifestPath
+$smallAssets += $tester
+
+Write-Host "Создаём релиз $tag..." -ForegroundColor Cyan
+& gh @tagArgs @smallAssets | Out-Host
 if ($LASTEXITCODE -ne 0) { Fail 'gh release create завершился с ошибкой' }
+
+function Upload-Asset([string]$file, [int]$attempts = 5) {
+  for ($i = 1; $i -le $attempts; $i++) {
+    & gh release upload $tag $file --clobber | Out-Host
+    if ($LASTEXITCODE -eq 0) { return }
+    Write-Host ("Загрузка не удалась ({0}), попытка {1} из {2}" -f (Split-Path $file -Leaf), $i, $attempts) -ForegroundColor Yellow
+    Start-Sleep -Seconds (15 * $i)
+  }
+  Fail "не удалось загрузить $(Split-Path $file -Leaf)"
+}
+
+foreach ($file in $assets) {
+  if ($smallAssets -contains $file) { continue }
+  Write-Host ("Загружаем {0}..." -f (Split-Path $file -Leaf)) -ForegroundColor Cyan
+  Upload-Asset $file
+}
 
 Write-Host ''
 Write-Host 'Готово.' -ForegroundColor Green

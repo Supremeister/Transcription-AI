@@ -319,9 +319,9 @@ function createWindow() {
   const iconPath = fs.existsSync(iconIco) ? iconIco : fs.existsSync(iconPng) ? iconPng : undefined;
   mainWindow = new BrowserWindow({
     width: 900,
-    height: 700,
-    minWidth: 600,
-    minHeight: 500,
+    height: 780,
+    minWidth: 620,
+    minHeight: 520,
     title: 'Транскрибатор',
     icon: iconPath,
     webPreferences: {

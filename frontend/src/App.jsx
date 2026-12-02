@@ -105,6 +105,8 @@ function App() {
   const [asrReady, setAsrReady] = useState(false);
   const [asrStartupError, setAsrStartupError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [startupFailed, setStartupFailed] = useState(false);
+  const [asrWaitSeconds, setAsrWaitSeconds] = useState(0);
   const [audioFile, setAudioFile] = useState(null);
   const [transcribing, setTranscribing] = useState(false);
   const [status, setStatus] = useState('');
@@ -367,39 +369,52 @@ function App() {
   };
 
   useEffect(() => {
+    let cancelled = false;
+    let attempts = 0;
     const checkHealth = async () => {
+      if (cancelled) return;
       try {
         const res = await fetch(`${BACKEND}/health`);
-        setBackendReady(res.ok);
         if (res.ok) {
-           const [aiRes, agentRes] = await Promise.all([
-             fetch(`${BACKEND}/api/analyze/health`),
-             fetch(`${BACKEND}/api/agent/health`),
-           ]);
-           const aiData = await aiRes.json();
-           setOllamaReady(aiData.hasModel);
-           setAiProvider(aiData.provider || 'none');
-           setAiModel(aiData.model || null);
-           setPiStatus(aiData.pi || null);
-           if (agentRes.ok) {
-             const agentData = await agentRes.json();
-             setObsidianStatus(agentData);
-             const savedProjectExists = agentData.projects?.some(
-               project => project.id === contextProject
-             );
-             if (contextProject && !savedProjectExists) {
-               setContextProject('');
-               localStorage.removeItem('contextProject');
-             }
-           }
+          setBackendReady(true);
+          setStartupFailed(false);
+          setLoading(false);
+          const [aiRes, agentRes] = await Promise.all([
+            fetch(`${BACKEND}/api/analyze/health`),
+            fetch(`${BACKEND}/api/agent/health`),
+          ]);
+          const aiData = await aiRes.json();
+          setOllamaReady(aiData.hasModel);
+          setAiProvider(aiData.provider || 'none');
+          setAiModel(aiData.model || null);
+          setPiStatus(aiData.pi || null);
+          if (agentRes.ok) {
+            const agentData = await agentRes.json();
+            setObsidianStatus(agentData);
+            const savedProjectExists = agentData.projects?.some(
+              project => project.id === contextProject
+            );
+            if (contextProject && !savedProjectExists) {
+              setContextProject('');
+              localStorage.removeItem('contextProject');
+            }
+          }
+          return;
         }
       } catch {
-        setBackendReady(false);
-      } finally {
-        setLoading(false);
+        // сервис ещё стартует — пробуем снова
       }
+      attempts += 1;
+      if (attempts >= 60) {
+        setBackendReady(false);
+        setStartupFailed(true);
+        setLoading(false);
+        return;
+      }
+      setTimeout(checkHealth, 1500);
     };
     checkHealth();
+    return () => { cancelled = true; };
   }, []);
 
   // Поллинг GigaAM до готовности
@@ -427,6 +442,13 @@ function App() {
     };
     poll();
   }, [backendReady]);
+
+  // Счётчик ожидания модели: видно, что загрузка идёт
+  useEffect(() => {
+    if (!backendReady || asrReady) { setAsrWaitSeconds(0); return; }
+    const id = setInterval(() => setAsrWaitSeconds(value => value + 1), 1000);
+    return () => clearInterval(id);
+  }, [backendReady, asrReady]);
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -824,16 +846,42 @@ function App() {
   return (
     <div className="min-h-screen" style={{ background: '#f0f4f1' }}>
       {/* Header */}
-      <header style={{ background: '#0c3b26' }}>
-        <div className="max-w-6xl mx-auto px-4 py-7 text-center">
-          <div className="flex items-center justify-center gap-3 mb-1">
+      <header className="relative" style={{ background: '#0c3b26' }}>
+        <div className="absolute right-3 top-3 flex items-center gap-2">
+          {updateReady ? (
+            <button
+              onClick={() => window.electronAPI?.installUpdate()}
+              className="text-xs px-3 py-1 rounded-full font-semibold"
+              style={{ background: '#6ee7a8', color: '#0c3b26' }}
+            >
+              Обновить и перезапустить
+            </button>
+          ) : updateState?.status === 'downloading' ? (
+            <span className="text-xs px-3 py-1 rounded-full font-medium" style={{ background: 'rgba(110,231,168,0.16)', color: '#6ee7a8' }}>
+              Обновление · {updateState.percent}%
+            </span>
+          ) : updateAvailable ? (
+            <span className="text-xs px-3 py-1 rounded-full font-medium" style={{ background: 'rgba(251,191,36,0.16)', color: '#fbbf24' }}>
+              Доступно обновление · v{updateAvailable.version}
+            </span>
+          ) : null}
+          <span
+            className="text-xs px-3 py-1 rounded-full font-medium"
+            title={appInfo?.logFile ? `Лог: ${appInfo.logFile}` : undefined}
+            style={{ background: 'rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.75)' }}
+          >
+            v{appInfo?.version || '—'} · {appInfo?.variant === 'cpu' ? 'CPU' : 'GPU'}
+          </span>
+        </div>
+        <div className="max-w-6xl mx-auto px-4 py-3 text-center">
+          <div className="flex items-center justify-center gap-2">
             <ChipIcon />
-            <h1 className="text-4xl font-bold tracking-tight text-white">Транскрибатор</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-white">Транскрибатор</h1>
           </div>
-          <p className="mt-1 text-sm tracking-widest uppercase" style={{ color: 'rgba(255,255,255,0.5)' }}>Speech to Text · AI Analysis</p>
-          <div className="mt-3 flex justify-center items-center gap-4 flex-wrap">
+          <p className="mt-0.5 text-[11px] tracking-widest uppercase" style={{ color: 'rgba(255,255,255,0.45)' }}>Speech to Text · AI Analysis</p>
+          <div className="mt-2 flex justify-center items-center gap-3 flex-wrap">
             {loading ? (
-              <span className="text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>Проверяем сервер...</span>
+              <span className="text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>Запускаем сервис…</span>
             ) : backendReady ? (
               <span className="text-xs font-medium" style={{ color: '#6ee7a8' }}>● Сервер готов</span>
             ) : (
@@ -898,36 +946,24 @@ function App() {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 py-10">
-        {updateReady && (
-          <div className="flex items-center justify-between rounded-xl px-5 py-3 mb-4 text-sm font-medium" style={{ background: '#0c3b26', color: '#fff' }}>
-            <span>Версия {updateReady.version} скачана и готова к установке</span>
-            <button
-              onClick={() => window.electronAPI?.installUpdate()}
-              className="ml-4 px-4 py-1.5 rounded-lg font-semibold text-sm"
-              style={{ background: '#6ee7a8', color: '#0c3b26' }}
-            >
-              Обновить и перезапустить
-            </button>
+      <main className="max-w-3xl mx-auto px-4 py-4">
+        {!backendReady && !startupFailed && (
+          <div className="rounded-lg px-4 py-2.5 mb-3 text-sm" style={{ background: '#eaf3ee', color: '#0c3b26', border: '1px solid #b6d5c4' }}>
+            Запускаем локальный сервис — обычно 2–5 секунд. При первом запуске это дольше: загружаются модели.
           </div>
         )}
-        {updateAvailable && !updateReady && (
-          <div className="rounded-xl px-5 py-3 mb-4 text-sm" style={{ background: '#eaf3ee', color: '#0c3b26', border: '1px solid #b6d5c4' }}>
-            Доступна новая версия {updateAvailable.version} — скачивается в фоне...
-          </div>
-        )}
-        {!backendReady && !loading && (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6 text-sm text-red-800">
-            ⚠️ Сервис не запущен. Перезапустите приложение. Если ошибка повторяется — обратитесь к разработчику.
+        {!backendReady && startupFailed && (
+          <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-3 text-sm text-red-800">
+            Не удалось запустить сервис. Закройте окно и откройте приложение снова; если повторяется — «Настройки» → «Отчёт о проблеме».
           </div>
         )}
 
 
-        <div className="bg-white rounded-xl shadow-lg p-8 mb-6">
-          <h2 className="text-xl font-bold mb-6 text-gray-800">Загрузить аудио</h2>
+        <div className="bg-white rounded-xl shadow-lg p-5 mb-3">
+          <h2 className="text-xl font-bold mb-3 text-gray-800">Загрузить аудио</h2>
 
           {/* Язык */}
-          <div className="mb-5">
+          <div className="mb-3">
             <label className="block text-sm font-medium text-gray-700 mb-2">Язык аудио</label>
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium" style={{ background: '#0c3b26', color: '#fff', borderColor: '#0c3b26' }}>
               <svg width="20" height="14" viewBox="0 0 20 14" xmlns="http://www.w3.org/2000/svg" className="rounded-sm overflow-hidden flex-shrink-0">
@@ -940,7 +976,7 @@ function App() {
           </div>
 
           {/* Тип диалога */}
-          <div className="mb-5">
+          <div className="mb-3">
             <label className="block text-sm font-medium text-gray-700 mb-2">Тип диалога</label>
             <div className="flex gap-2">
               {DIALOG_TYPES.map(({ value, label, desc }) => (
@@ -962,7 +998,7 @@ function App() {
           </div>
 
           {/* Количество спикеров */}
-          <div className="mb-5">
+          <div className="mb-3">
             <label className="block text-sm font-medium text-gray-700 mb-2">Количество спикеров</label>
             <div className="flex gap-2 flex-wrap">
               {SPEAKER_MODES.map(({ value, label, desc }) => (
@@ -987,7 +1023,7 @@ function App() {
           </div>
 
           {/* Проект Obsidian */}
-          <div className="mb-5">
+          <div className="mb-3">
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Проект для контекста и архива
             </label>
@@ -1009,14 +1045,14 @@ function App() {
           </div>
 
           {/* Загрузка файла */}
-          <div className="mb-5">
+          <div className="mb-3">
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Файл (аудио или видео · до 500 МБ)
             </label>
             <div
               onDrop={handleDrop}
               onDragOver={(e) => e.preventDefault()}
-              className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-blue-400 transition cursor-pointer"
+              className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center hover:border-blue-400 transition cursor-pointer"
               onClick={() => document.getElementById('audioInput').click()}
             >
               <input
@@ -1058,7 +1094,8 @@ function App() {
                 }} />
               </div>
               <p className="text-xs text-center mt-1" style={{ color: '#9ca3af' }}>
-                При первом запуске загружаются GigaAM v3 RNNT и Community-1 — подождите несколько минут
+                {asrWaitSeconds > 0 ? `Загружаем модель… прошло ${asrWaitSeconds} с. ` : 'Загружаем модель… '}
+                Первый запуск занимает несколько минут. Загрузку можно прервать — она продолжится с того же места.
               </p>
               {asrStartupError && (
                 <p className="text-xs text-red-600 mt-2">{asrStartupError}</p>
@@ -1087,7 +1124,7 @@ function App() {
           </div>
         )}
         {transcript && (
-          <div className="bg-white rounded-xl shadow-lg p-8 mb-6">
+          <div className="bg-white rounded-xl shadow-lg p-5 mb-3">
             <h2 className="text-xl font-bold mb-4 text-gray-800">
               📄 Транскрипция
               {speakersTotal > 0 && (
@@ -1237,7 +1274,7 @@ function App() {
 
         {/* AI Анализ */}
         {AI_ANALYSIS_ENABLED && transcript && (
-          <div className="bg-white rounded-xl shadow-lg p-8">
+          <div className="bg-white rounded-xl shadow-lg p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-gray-800">🤖 AI Анализ</h2>
               <span className="text-xs px-2 py-1 rounded-full font-medium" style={{ background: '#eaf3ee', color: '#0c3b26' }}>
@@ -1510,7 +1547,7 @@ function App() {
       {/* Модал профиля */}
       {showProfile && (
         <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)' }}>
-          <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-lg mx-4">
+          <div className="bg-white rounded-xl shadow-2xl p-4 w-full max-w-lg mx-4">
             <div className="flex justify-between items-center mb-3">
               <h3 className="text-lg font-bold text-gray-800">👤 Профиль пользователя</h3>
               <button onClick={() => setShowProfile(false)} className="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
@@ -1534,7 +1571,7 @@ function App() {
       {/* Модал настроек / диаризация */}
       {showApiSettings && (
         <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)' }}>
-          <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-xl shadow-2xl p-4 w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-5">
               <h3 className="text-lg font-bold text-gray-800">
                 {showAiOnboarding ? 'Первоначальная настройка' : '⚙️ Настройки'}
@@ -1545,7 +1582,7 @@ function App() {
             </div>
 
             {showAiOnboarding && (
-              <div className="mb-5">
+              <div className="mb-3">
                 <p className="text-sm text-gray-600 mb-2">
                   AI-анализ необязателен: распознавание работает без него. Если он нужен, выберите агента ниже.
                 </p>
@@ -1560,7 +1597,7 @@ function App() {
             )}
 
             {/* Диаризация спикеров */}
-            <div className="mb-6">
+            <div className="mb-3">
               <h4 className="font-semibold text-gray-700 mb-3">👥 Разделение по спикерам · Community-1</h4>
 
               {/* Статус */}
@@ -1647,7 +1684,7 @@ function App() {
             </div>
 
             {/* Выбор пользовательского AI-агента */}
-            <div className="mb-6 border-t pt-5">
+            <div className="mb-3 border-t pt-5">
               <h4 className="font-semibold text-gray-700 mb-3">🤖 AI-анализ</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                 <button
