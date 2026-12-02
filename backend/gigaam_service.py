@@ -55,8 +55,26 @@ _configure_environment()
 
 app = Flask(__name__)
 
-ASR_MODEL_ID = "v3_rnnt"
-ASR_MODEL_LABEL = "GigaAM-v3-RNNT"
+ASR_MODEL_ID = (os.environ.get("TRANSCRIPTOR_ASR_MODEL") or "v3_rnnt").strip()
+ASR_MODEL_LABELS = {
+    "v4_rnnt": "GigaAM-v4-RNNT",
+    "v4_ctc": "GigaAM-v4-CTC",
+    "v3_rnnt": "GigaAM-v3-RNNT",
+    "v3_ctc": "GigaAM-v3-CTC",
+    "v3_e2e_rnnt": "GigaAM-v3-E2E-RNNT",
+    "multilingual_v2_rnnt": "GigaAM-Multilingual-v2-RNNT",
+}
+ASR_MODEL_LABEL = ASR_MODEL_LABELS.get(ASR_MODEL_ID, f"GigaAM {ASR_MODEL_ID}")
+# У e2e-моделей пунктуация и регистр уже внутри второй головы:
+# отдельная модель пунктуации для них не нужна.
+E2E_MODELS = {
+    "v4_rnnt",
+    "v4_ctc",
+    "v3_e2e_rnnt",
+    "v3_e2e_ctc",
+    "multilingual_v2_rnnt",
+}
+USE_BUILTIN_PUNCTUATION = ASR_MODEL_ID in E2E_MODELS
 PUNCTUATION_MODEL_ID = "RUPunct/RUPunct_medium"
 PUNCTUATION_MODEL_REVISION = "af9d9fb7fbd9077aed7c4aafb78fdb3bb3b4c2b7"
 PUNCTUATION_MODEL_LABEL = "RUPunct Medium"
@@ -244,6 +262,7 @@ def _safe_longform_segmenter(
     strict_limit_duration: float = 30.0,
     new_chunk_threshold: float = 0.2,
     device: Any = None,
+    **kwargs: Any,
 ) -> tuple[list[Any], list[tuple[float, float]]]:
     """GigaAM long-form VAD that bypasses broken TorchCodec on Windows."""
     global ASR_BOUNDARIES
@@ -301,6 +320,11 @@ def _safe_longform_segmenter(
 
 def _install_safe_gigaam_vad() -> None:
     import gigaam.vad_utils as vad_utils
+
+    if not hasattr(vad_utils, "get_pipeline"):
+        # GigaAM v4 использует собственный VAD, старый обход не нужен.
+        print("GigaAM v4: используется встроенный VAD", flush=True)
+        return
 
     vad_utils.segment_audio_file = _safe_longform_segmenter
 
@@ -447,32 +471,35 @@ def initialize_models() -> None:
         MODEL_LOAD_ERROR = str(exc)
         print(f"GigaAM load failed: {exc}", flush=True)
 
-    try:
-        from transformers.models.electra.modeling_electra import (
-            ElectraForTokenClassification,
-        )
-        from transformers.models.electra.tokenization_electra_fast import (
-            ElectraTokenizerFast,
-        )
+    if USE_BUILTIN_PUNCTUATION:
+        print(f"{ASR_MODEL_LABEL}: пунктуация встроена в модель", flush=True)
+    else:
+        try:
+            from transformers.models.electra.modeling_electra import (
+                ElectraForTokenClassification,
+            )
+            from transformers.models.electra.tokenization_electra_fast import (
+                ElectraTokenizerFast,
+            )
 
-        print(f"Loading {PUNCTUATION_MODEL_LABEL} on CPU...", flush=True)
-        PUNCTUATION_TOKENIZER = ElectraTokenizerFast.from_pretrained(
-            PUNCTUATION_MODEL_ID,
-            revision=PUNCTUATION_MODEL_REVISION,
-            strip_accents=False,
-            add_prefix_space=True,
-        )
-        PUNCTUATION_MODEL = ElectraForTokenClassification.from_pretrained(
-            PUNCTUATION_MODEL_ID,
-            revision=PUNCTUATION_MODEL_REVISION,
-            use_safetensors=False,
-        )
-        PUNCTUATION_MODEL.eval()
-        PUNCTUATION_MODEL.to(TORCH.device(CPU_DEVICE))
-        print(f"{PUNCTUATION_MODEL_LABEL} ready", flush=True)
-    except Exception as exc:
-        PUNCTUATION_LOAD_ERROR = str(exc)
-        print(f"Punctuation model load failed: {exc}", flush=True)
+            print(f"Loading {PUNCTUATION_MODEL_LABEL} on CPU...", flush=True)
+            PUNCTUATION_TOKENIZER = ElectraTokenizerFast.from_pretrained(
+                PUNCTUATION_MODEL_ID,
+                revision=PUNCTUATION_MODEL_REVISION,
+                strip_accents=False,
+                add_prefix_space=True,
+            )
+            PUNCTUATION_MODEL = ElectraForTokenClassification.from_pretrained(
+                PUNCTUATION_MODEL_ID,
+                revision=PUNCTUATION_MODEL_REVISION,
+                use_safetensors=False,
+            )
+            PUNCTUATION_MODEL.eval()
+            PUNCTUATION_MODEL.to(TORCH.device(CPU_DEVICE))
+            print(f"{PUNCTUATION_MODEL_LABEL} ready", flush=True)
+        except Exception as exc:
+            PUNCTUATION_LOAD_ERROR = str(exc)
+            print(f"Punctuation model load failed: {exc}", flush=True)
 
     token = os.environ.get("HF_TOKEN")
     if not token:
@@ -512,6 +539,10 @@ def _run_asr(audio_path: str) -> tuple[str, list[dict[str, Any]], list[dict[str,
             fr_batch_size=1,
             fr_num_workers=0,
         )
+        if isinstance(result, dict):
+            # Двухголовые модели (v4 / multilingual_v2) возвращают обе головы:
+            # берём e2e — в ней уже есть пунктуация и регистр.
+            result = result.get("e2e") or next(iter(result.values()))
         words = [
             {
                 "text": word.text.strip(),
@@ -1623,8 +1654,10 @@ def health():
                 "device": ACCELERATION_DEVICE,
                 "word_timestamps": True,
                 "language": "ru",
-                "punctuation": PUNCTUATION_MODEL is not None,
-                "punctuation_model": PUNCTUATION_MODEL_LABEL,
+                "punctuation": PUNCTUATION_MODEL is not None or USE_BUILTIN_PUNCTUATION,
+                "punctuation_model": (
+                    "встроенная (e2e)" if USE_BUILTIN_PUNCTUATION else PUNCTUATION_MODEL_LABEL
+                ),
                 "diarization": DIARIZER is not None,
                 "diarization_model": DIARIZATION_MODEL_ID,
                 "model_error": MODEL_LOAD_ERROR,
@@ -1659,7 +1692,8 @@ def transcribe():
             asr_seconds = time.perf_counter() - asr_started
 
             punctuation_started = time.perf_counter()
-            words = _restore_punctuation(words)
+            if PUNCTUATION_MODEL is not None and not USE_BUILTIN_PUNCTUATION:
+                words = _restore_punctuation(words)
             words, correction_stats = _normalize_transcript_text(words)
             punctuation_seconds = time.perf_counter() - punctuation_started
 
