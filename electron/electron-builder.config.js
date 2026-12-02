@@ -29,6 +29,11 @@ build.extraResources = build.extraResources.map((item) => {
 
 build.extraMetadata = { ...(build.extraMetadata || {}), buildVariant: variant };
 
+// Имя exe только латиницей: установщик (nsProcess/WM_CLOSE) не умеет
+// находить и закрывать процессы с кириллическим именем, из-за чего апдейт
+// «поверх» зависал с «Не удалось закрыть Транскрибатор».
+build.executableName = 'Transcriptor';
+
 build.publish = {
   ...build.publish,
   channel: isCpu ? 'cpu' : 'latest',
