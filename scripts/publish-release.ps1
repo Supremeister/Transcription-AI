@@ -188,7 +188,7 @@ if ($Draft) { $tagArgs += '--draft' }
 # Сначала мелкие файлы: обрыв на гигабайтах не должен ломать создание релиза.
 $smallAssets = @()
 foreach ($build in $builds) {
-  $smallAssets += (Join-Path $out ("{0}-{1}.exe.blockmap" -f $build.name, $version))
+  $smallAssets += (Join-Path $out ("{0}.exe.blockmap" -f $build.name))
   $smallAssets += (Join-Path $out $build.yml)
 }
 $smallAssets += $manifestPath
