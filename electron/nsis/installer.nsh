@@ -15,6 +15,10 @@
 
 ; Убираем exe прежних сборок с кириллическим именем, если он остался.
 !macro customInit
+  ; Принудительно закрываем приложение и сервис: иначе файлы заняты и установка
+  ; молча завершается кодом 0, не заменив версию.
+  nsExec::ExecToLog 'taskkill /f /im Transcriptor.exe /t'
+  nsExec::ExecToLog 'taskkill /f /im gigaam_service.exe /t'
   Delete "$INSTDIR\Транскрибатор.exe"
   Delete "$INSTDIR\Uninstall Транскрибатор.exe"
 !macroend

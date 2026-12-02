@@ -13,6 +13,7 @@ import {
   GearSix,
   User,
   TelegramLogo,
+  Sparkle,
 } from '@phosphor-icons/react';
 
 function StatusDot({ warn, bad }) {
@@ -170,6 +171,14 @@ function App() {
     () => localStorage.getItem('contextProject') || ''
   );
   const [agentContext, setAgentContext] = useState(null);
+  const [aiEnabled, setAiEnabled] = useState(() => localStorage.getItem('aiAnalysisEnabled') === '1');
+  const toggleAiEnabled = () => {
+    setAiEnabled(prev => {
+      const next = !prev;
+      localStorage.setItem('aiAnalysisEnabled', next ? '1' : '0');
+      return next;
+    });
+  };
   const [transcriptArchive, setTranscriptArchive] = useState(null);
   const [transcriptArchiveError, setTranscriptArchiveError] = useState('');
   const [taskProposals, setTaskProposals] = useState([]);
@@ -288,7 +297,7 @@ function App() {
   };
 
   // Тип диалога
-  const [dialogType, setDialogType] = useState(() => localStorage.getItem('dialogType') || 'client');
+  const [dialogType, setDialogType] = useState(() => localStorage.getItem('dialogType') || 'own');
   const setAndSaveDialogType = (type) => { setDialogType(type); localStorage.setItem('dialogType', type); };
   const setAndSaveContextProject = (projectId) => {
     setContextProject(projectId);
@@ -298,8 +307,8 @@ function App() {
 
   // Количество спикеров для Community-1
   const [speakerMode, setSpeakerMode] = useState(() => {
-    const saved = localStorage.getItem('speakerMode') || '2';
-    return ['auto', '2', '3', '4+'].includes(saved) ? saved : '2';
+    const saved = localStorage.getItem('speakerMode') || 'auto';
+    return ['auto', '2', '3', '4+'].includes(saved) ? saved : 'auto';
   });
   const setAndSaveSpeakerMode = (mode) => {
     setSpeakerMode(mode);
@@ -649,9 +658,9 @@ function App() {
   };
 
   const DIALOG_TYPES = [
+    { value: 'own', label: 'Своё', desc: 'Задачи, ключевые выводы, зоны роста — без шаблона' },
     { value: 'client', label: 'Клиент', desc: 'Переговоры с клиентом' },
     { value: 'mentor', label: 'Ментор', desc: 'Коучинговая беседа' },
-    { value: 'own', label: 'Своё', desc: 'Задачи, ключевые выводы, зоны роста — без шаблона' },
   ];
 
   const SPEAKER_MODES = [
@@ -728,7 +737,7 @@ function App() {
           } else {
             setDiarizationNotice('Диаризация не выполнена');
           }
-          if (AI_ANALYSIS_ENABLED) {
+          if (AI_ANALYSIS_ENABLED && aiEnabled) {
             setStatus('Анализируем...');
             const analysisText = data.segments?.length > 0
               ? formatSegmentsForExport(data.segments)
@@ -1169,6 +1178,22 @@ function App() {
             </div>
           </div>
 
+          <div className="ai-toggle">
+            <div className="ai-toggle-left">
+              <Sparkle size={20} weight="duotone" style={{ color: 'var(--accent)' }} />
+              <div>
+                <b>AI-анализ</b>
+                <span>{aiProvider === 'none' ? 'Не настроен' : `${aiDisplayName} · разбор после расшифровки`}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={toggleAiEnabled}
+              className={`switch ${aiEnabled ? 'on' : ''}`}
+              aria-label="AI-анализ"
+            />
+          </div>
+
           {/* Кнопка */}
           <button
             onClick={handleTranscribe}
@@ -1375,10 +1400,10 @@ function App() {
         )}
 
         {/* AI Анализ */}
-        {AI_ANALYSIS_ENABLED && transcript && (
-          <div className="bg-white rounded-xl shadow-lg p-5">
+        {AI_ANALYSIS_ENABLED && aiEnabled && transcript && (
+          <div className="paper-card p-5">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-gray-800">🤖 AI Анализ</h2>
+              <h2 className="text-xl paper-title" style={{ color: 'var(--ink)' }}>AI-анализ</h2>
               <span className="text-xs px-2 py-1 rounded-full font-medium" style={{ background: '#eaf3ee', color: '#0c3b26' }}>
                 {aiDisplayName}
               </span>
@@ -1794,15 +1819,28 @@ function App() {
       {/* Модал настроек / диаризация */}
       {showApiSettings && (
         <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)' }}>
-          <div className="bg-white rounded-xl shadow-2xl p-4 w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
+          <div className="rounded-xl shadow-2xl p-4 w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto" style={{ background: 'var(--paper-raised)', border: '1px solid var(--line)' }}>
             <div className="flex justify-between items-center mb-5">
-              <h3 className="text-lg font-bold text-gray-800">
-                {showAiOnboarding ? 'Первоначальная настройка' : '⚙️ Настройки'}
+              <h3 className="text-lg" style={{ fontFamily: 'var(--serif)', fontWeight: 600, color: 'var(--ink)' }}>
+                {showAiOnboarding ? 'Первоначальная настройка' : 'Настройки'}
               </h3>
               {!showAiOnboarding && (
                 <button onClick={() => setShowApiSettings(false)} className="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
               )}
             </div>
+
+            {!showAiOnboarding && (
+              <div className="ai-toggle" style={{ marginTop: 0, marginBottom: 16 }}>
+                <div className="ai-toggle-left">
+                  <Sparkle size={20} weight="duotone" style={{ color: 'var(--accent)' }} />
+                  <div>
+                    <b>AI-анализ</b>
+                    <span>{aiProvider === 'none' ? 'Не настроен' : `${aiDisplayName} · разбор после расшифровки`}</span>
+                  </div>
+                </div>
+                <button type="button" onClick={toggleAiEnabled} className={`switch ${aiEnabled ? 'on' : ''}`} aria-label="AI-анализ" />
+              </div>
+            )}
 
             {showAiOnboarding && (
               <div className="mb-3">
