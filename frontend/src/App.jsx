@@ -1,4 +1,33 @@
 import React, { useEffect, useState } from 'react';
+import {
+  Briefcase,
+  Chats,
+  SlidersHorizontal,
+  UploadSimple,
+  CheckCircle,
+  Waveform,
+  ArrowsClockwise,
+  DownloadSimple,
+  Cpu,
+  Brain,
+  GearSix,
+  User,
+  TelegramLogo,
+} from '@phosphor-icons/react';
+
+function StatusDot({ warn, bad }) {
+  return (
+    <i
+      className="inline-block"
+      style={{
+        width: 7,
+        height: 7,
+        borderRadius: '50%',
+        background: bad ? '#b3261e' : warn ? 'var(--warn)' : 'var(--accent)',
+      }}
+    />
+  );
+}
 import './App.css';
 
 const BACKEND = 'http://localhost:3000';
@@ -926,112 +955,97 @@ function App() {
   return (
     <div className="min-h-screen" style={{ background: 'var(--paper)' }}>
       {/* Header */}
-      <header className="relative" style={{ background: 'var(--paper-raised)', borderBottom: '1px solid var(--line)' }}>
-        <div className="absolute right-3 top-4 flex items-center gap-2">
-          {updateReady ? (
-            <button
-              onClick={() => window.electronAPI?.installUpdate()}
-              className="text-xs px-3 py-1 rounded-full font-semibold"
-              style={{ background: 'var(--accent)', color: '#fff' }}
-            >
-              Обновить и перезапустить
-            </button>
-          ) : updateState?.status === 'downloading' ? (
-            <span className="text-xs px-3 py-1 rounded-full font-medium" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-              Обновление · {updateState.percent}%
-            </span>
-          ) : updateAvailable ? (
-            <span className="text-xs px-3 py-1 rounded-full font-medium" style={{ background: 'rgba(138,100,20,0.12)', color: 'var(--warn)' }}>
-              Доступно обновление · v{updateAvailable.version}
-            </span>
-          ) : null}
-          <span
-            className="text-xs px-3 py-1 rounded-full font-medium"
-            title={appInfo?.logFile ? `Лог: ${appInfo.logFile}` : undefined}
-            style={{ background: 'rgba(12,59,38,0.05)', color: 'var(--ink-soft)' }}
-          >
-            v{appInfo?.version || '—'} · {appInfo?.variant === 'cpu' ? 'CPU' : 'GPU'}
-          </span>
-        </div>
-        <div className="max-w-6xl mx-auto px-4 py-3 text-center">
-          <div className="flex items-center justify-center gap-2">
-            <ChipIcon />
-            <h1 className="text-3xl tracking-tight" style={{ fontFamily: 'var(--serif)', fontWeight: 600, color: 'var(--ink)' }}>Транскрибатор</h1>
+      <header style={{ background: 'var(--paper-raised)', borderBottom: '1px solid var(--line)' }}>
+        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-6">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl grid place-items-center" style={{ background: 'var(--accent)', color: '#f4efe4' }}>
+              <Waveform size={22} weight="light" />
+            </div>
+            <div>
+              <h1 className="text-[27px] leading-none" style={{ fontFamily: 'var(--serif)', fontWeight: 600, color: 'var(--ink)' }}>Транскрибатор</h1>
+              <p className="mt-1.5 text-[9.5px] tracking-[0.22em]" style={{ color: 'var(--ink-muted)' }}>SPEECH TO TEXT · AI ANALYSIS</p>
+            </div>
           </div>
-          <p className="mt-1 text-[10px] tracking-[0.18em]" style={{ color: 'var(--ink-muted)' }}>SPEECH TO TEXT · AI ANALYSIS</p>
-          <div className="mt-2 flex justify-center items-center gap-3 flex-wrap">
-            {loading ? (
-              <span className="text-xs" style={{ color: 'var(--ink-muted)' }}>Запускаем сервис…</span>
-            ) : backendReady ? (
-              <span className="text-xs font-medium" style={{ color: 'var(--accent)' }}>● Сервер готов</span>
-            ) : (
-              <span className="text-xs font-medium" style={{ color: '#b3261e' }}>● Сервер недоступен</span>
-            )}
-            {backendReady && asrDevice && (
-              <span className="text-xs font-medium" style={{ color: asrDevice === 'cuda' ? '#6ee7a8' : 'rgba(255,255,255,0.6)' }}>
-                ● {asrDevice === 'cuda' ? 'GPU (CUDA)' : 'CPU'} · {asrDisplayName}
-              </span>
-            )}
-            {backendReady && asrReady && (
-              <span
-                className="text-xs font-medium"
-                title={diarizationModel || 'pyannote/speaker-diarization-community-1'}
-                style={{ color: diarizationReady ? '#6ee7a8' : '#fbbf24' }}
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            {updateReady ? (
+              <button
+                onClick={() => window.electronAPI?.installUpdate()}
+                className="paper-chip inline-flex items-center gap-2 px-3 text-xs font-semibold"
+                style={{ background: 'var(--accent)', color: '#fff', borderColor: 'var(--accent)' }}
               >
-                ● Диаризация · Community-1{diarizationReady ? '' : ' недоступна'}
+                <ArrowsClockwise size={15} weight="bold" /> Обновить
+              </button>
+            ) : updateState?.status === 'downloading' ? (
+              <span className="paper-chip inline-flex items-center gap-2 px-3 text-xs font-semibold" style={{ color: 'var(--accent)' }}>
+                <DownloadSimple size={15} /> Обновление · {updateState.percent}%
               </span>
-            )}
-            {backendReady && aiProvider !== 'none' && (
-              <span className="text-xs font-medium" style={{ color: 'var(--accent)' }}>
-                ● AI · {aiDisplayName}
+            ) : updateAvailable ? (
+              <span className="paper-chip inline-flex items-center gap-2 px-3 text-xs font-semibold" style={{ color: 'var(--warn)' }}>
+                <DownloadSimple size={15} /> v{updateAvailable.version}
               </span>
-            )}
-            {backendReady && obsidianStatus && (
-              <span
-                className="text-xs font-medium"
-                title={obsidianStatus.vaultPath}
-                style={{ color: obsidianStatus.connected ? '#6ee7a8' : '#fbbf24' }}
-              >
-                ● Obsidian · {obsidianStatus.connected
-                  ? `${obsidianStatus.documentsCount} заметок`
-                  : 'vault недоступен'}
-              </span>
-            )}
-            <button
-              onClick={openProfile}
-              className="text-xs px-3 py-1 rounded-full font-medium transition"
-              style={{ background: userProfile ? 'rgba(110,231,168,0.2)' : 'rgba(255,255,255,0.12)', color: userProfile ? '#6ee7a8' : 'rgba(255,255,255,0.6)', border: '1px solid', borderColor: userProfile ? 'rgba(110,231,168,0.4)' : 'rgba(255,255,255,0.2)' }}
+            ) : null}
+            <span
+              className="paper-chip inline-flex items-center gap-2 px-3 text-xs font-medium"
+              title={appInfo?.logFile ? 'Лог: ' + appInfo.logFile : undefined}
+              style={{ fontFamily: 'ui-monospace, Consolas, monospace' }}
             >
-              👤 {userProfile ? 'Профиль' : 'Добавить профиль'}
-            </button>
+              <Cpu size={15} /> v{appInfo?.version || '—'} · {appInfo?.variant === 'cpu' ? 'CPU' : 'GPU'}
+            </span>
             {botUsername && (
               <a
-                href={`https://t.me/${botUsername.replace('@', '')}`}
+                href={'https://t.me/' + botUsername.replace('@', '')}
                 target="_blank"
                 rel="noreferrer"
-                className="text-xs px-3 py-1 rounded-full font-medium transition"
-                style={{ background: 'rgba(12,59,38,0.05)', color: 'var(--ink-soft)', border: '1px solid var(--line)', textDecoration: 'none' }}
+                className="paper-chip inline-flex items-center gap-2 px-3 text-xs font-semibold"
+                style={{ textDecoration: 'none' }}
               >
-                ✈️ {botUsername}
+                <TelegramLogo size={15} /> {botUsername}
               </a>
             )}
-            <button
-              onClick={openModels}
-              className="text-xs px-3 py-1 rounded-full font-medium transition"
-              style={{ background: 'rgba(12,59,38,0.05)', color: 'var(--ink-soft)', border: '1px solid var(--line)' }}
-            >
-              🧠 Модели
+            <button onClick={openModels} className="paper-chip inline-flex items-center gap-2 px-3 text-xs font-semibold">
+              <Brain size={15} /> Модели
+            </button>
+            <button onClick={() => { setShowApiSettings(true); checkDiarizeStatus(); }} className="paper-chip inline-flex items-center gap-2 px-3 text-xs font-semibold">
+              <GearSix size={15} /> Настройки
             </button>
             <button
-              onClick={() => { setShowApiSettings(true); checkDiarizeStatus(); }}
-              className="text-xs px-3 py-1 rounded-full font-medium transition"
-              style={{ background: 'rgba(12,59,38,0.05)', color: 'var(--ink-soft)', border: '1px solid var(--line)' }}
+              onClick={openProfile}
+              className="paper-chip inline-flex items-center gap-2 px-3 text-xs font-semibold"
+              style={userProfile ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : undefined}
             >
-              ⚙️ Настройки
+              <User size={15} /> Профиль
             </button>
           </div>
         </div>
       </header>
+
+      <div style={{ background: 'var(--paper)', borderBottom: '1px solid var(--line)' }}>
+        <div className="max-w-6xl mx-auto px-6 py-2.5 flex items-center gap-5 flex-wrap" style={{ fontSize: 12, color: 'var(--ink-soft)' }}>
+          {loading ? (
+            <span style={{ color: 'var(--ink-muted)' }}>Запускаем сервис…</span>
+          ) : backendReady ? (
+            <span className="inline-flex items-center gap-2"><StatusDot /> Сервер готов</span>
+          ) : (
+            <span className="inline-flex items-center gap-2" style={{ color: '#b3261e' }}><StatusDot bad /> Сервер недоступен</span>
+          )}
+          {backendReady && asrDevice && (
+            <span className="inline-flex items-center gap-2"><StatusDot /> {asrDevice === 'cuda' ? 'GPU (CUDA)' : 'CPU'} · {asrDisplayName}</span>
+          )}
+          {backendReady && asrReady && (
+            <span className="inline-flex items-center gap-2" title={diarizationModel || 'pyannote/speaker-diarization-community-1'}>
+              <StatusDot warn={!diarizationReady} /> Диаризация · Community-1{diarizationReady ? '' : ' недоступна'}
+            </span>
+          )}
+          {backendReady && aiProvider !== 'none' && (
+            <span className="inline-flex items-center gap-2"><StatusDot /> AI · {aiDisplayName}</span>
+          )}
+          {backendReady && obsidianStatus && (
+            <span className="inline-flex items-center gap-2" title={obsidianStatus.vaultPath}>
+              <StatusDot warn={!obsidianStatus.connected} /> Obsidian · {obsidianStatus.connected ? obsidianStatus.documentsCount + ' заметок' : 'vault недоступен'}
+            </span>
+          )}
+        </div>
+      </div>
 
       <main className="max-w-3xl mx-auto px-4 py-4">
         {!backendReady && !startupFailed && (
@@ -1046,100 +1060,90 @@ function App() {
         )}
 
 
-        <div className="paper-card p-5 mb-3">
-          <h2 className="paper-title text-xl mb-3" style={{ color: 'var(--ink)' }}>Загрузить аудио</h2>
+        <div className="paper-card p-6 mb-4">
+          <h2 className="paper-title text-3xl mb-1" style={{ color: 'var(--ink)' }}>Загрузить аудио</h2>
+          <p className="mb-5 text-sm" style={{ color: 'var(--ink-soft)' }}>
+            Перетащите запись — расшифровка начнётся локально, без отправки в облако.
+          </p>
 
-          {/* Язык */}
-          <div className="mb-3">
-            <label className="block text-sm font-medium text-gray-700 mb-2">Язык аудио</label>
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium" style={{ background: 'var(--paper-raised)', color: 'var(--ink)', borderColor: 'var(--line-strong)' }}>
-              <svg width="20" height="14" viewBox="0 0 20 14" xmlns="http://www.w3.org/2000/svg" className="rounded-sm overflow-hidden flex-shrink-0">
-                <rect width="20" height="14" fill="#fff"/>
-                <rect y="4.67" width="20" height="4.67" fill="#0039A6"/>
-                <rect y="9.33" width="20" height="4.67" fill="#D52B1E"/>
-              </svg>
-              Русский · {asrDisplayName}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Язык */}
+            <div>
+              <label className="paper-label">Язык аудио</label>
+              <div className="paper-value">
+                <svg width="18" height="12" viewBox="0 0 20 14" xmlns="http://www.w3.org/2000/svg" className="rounded-sm overflow-hidden flex-shrink-0">
+                  <rect width="20" height="14" fill="#fff"/>
+                  <rect y="4.67" width="20" height="4.67" fill="#0039A6"/>
+                  <rect y="9.33" width="20" height="4.67" fill="#D52B1E"/>
+                </svg>
+                Русский <span style={{ color: 'var(--ink-muted)' }}>· {asrDisplayName}</span>
+              </div>
             </div>
-          </div>
 
-          {/* Тип диалога */}
-          <div className="mb-3">
-            <label className="block text-sm font-medium text-gray-700 mb-2">Тип диалога</label>
-            <div className="flex gap-2">
-              {DIALOG_TYPES.map(({ value, label, desc }) => (
-                <button
-                  key={value}
-                  onClick={() => setAndSaveDialogType(value)}
-                  title={desc}
-                  className="flex items-center gap-2 px-4 py-2 rounded-lg border font-medium text-sm transition"
-                  style={{
-                    background: dialogType === value ? '#0c3b26' : '#fff',
-                    color: dialogType === value ? '#fff' : '#374151',
-                    borderColor: dialogType === value ? '#0c3b26' : '#d1d5db',
-                  }}
-                >
-                  {value === 'client' ? '🤝' : '🎯'} {label}
-                </button>
-              ))}
+            {/* Тип диалога */}
+            <div>
+              <label className="paper-label">Тип диалога</label>
+              <div className="segment-track">
+                {DIALOG_TYPES.map(({ value, label, desc }) => {
+                  const Icon = value === 'client' ? Briefcase : value === 'mentor' ? Chats : SlidersHorizontal;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setAndSaveDialogType(value)}
+                      title={desc}
+                      className={dialogType === value ? 'on' : ''}
+                    >
+                      <Icon size={15} weight="regular" />
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
 
-          {/* Количество спикеров */}
-          <div className="mb-3">
-            <label className="block text-sm font-medium text-gray-700 mb-2">Количество спикеров</label>
-            <div className="flex gap-2 flex-wrap">
-              {SPEAKER_MODES.map(({ value, label, desc }) => (
-                <button
-                  key={value}
-                  onClick={() => setAndSaveSpeakerMode(value)}
-                  title={desc}
-                  className="px-4 py-2 rounded-lg border font-medium text-sm transition"
-                  style={{
-                    background: speakerMode === value ? '#0c3b26' : '#fff',
-                    color: speakerMode === value ? '#fff' : '#374151',
-                    borderColor: speakerMode === value ? '#0c3b26' : '#d1d5db',
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
+            {/* Количество спикеров */}
+            <div>
+              <label className="paper-label">Количество спикеров</label>
+              <div className="segment-track small">
+                {SPEAKER_MODES.map(({ value, label, desc }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setAndSaveSpeakerMode(value)}
+                    title={desc}
+                    className={speakerMode === value ? 'on' : ''}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <p className="text-xs text-gray-400 mt-1">
-              Если число участников известно, точный выбор обычно уменьшает ошибки разделения.
-            </p>
-          </div>
 
-          {/* Проект Obsidian */}
-          <div className="mb-3">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Проект для контекста и архива
-            </label>
-            <select
-              value={contextProject}
-              onChange={(event) => setAndSaveContextProject(event.target.value)}
-              disabled={!obsidianStatus?.connected}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-green-700 disabled:bg-gray-100"
-            >
-              <option value="">Определить автоматически</option>
-              {(obsidianStatus?.projects || []).map(project => (
-                <option key={project.id} value={project.id}>{project.name}</option>
-              ))}
-            </select>
-            <p className="text-xs text-gray-400 mt-1">
-              Транскрипция сохранится в папку «Транскрипции» выбранного проекта.
-              При автоопределении неизвестные записи попадут в «Транскрипции/Неразобранное».
-            </p>
+            {/* Проект Obsidian */}
+            <div>
+              <label className="paper-label">Проект для контекста</label>
+              <select
+                value={contextProject}
+                onChange={(event) => setAndSaveContextProject(event.target.value)}
+                disabled={!obsidianStatus?.connected}
+                className="paper-select"
+              >
+                <option value="">Определить автоматически</option>
+                {(obsidianStatus?.projects || []).map(project => (
+                  <option key={project.id} value={project.id}>{project.name}</option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {/* Загрузка файла */}
-          <div className="mb-3">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Файл (аудио или видео · до 500 МБ)
-            </label>
+          <div className="mb-4">
+            <label className="paper-label">Файл (аудио или видео · до 500 МБ)</label>
             <div
               onDrop={handleDrop}
               onDragOver={(e) => e.preventDefault()}
-              className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center hover:border-blue-400 transition cursor-pointer"
+              className="paper-drop p-6 text-center cursor-pointer transition"
               onClick={() => document.getElementById('audioInput').click()}
             >
               <input
@@ -1151,13 +1155,15 @@ function App() {
               />
               {audioFile ? (
                 <div>
-                  <p className="text-green-600 font-semibold">✓ {audioFile.name}</p>
-                  <p className="text-gray-400 text-xs mt-1">{formatSize(audioFile.size)}</p>
+                  <CheckCircle size={30} weight="duotone" style={{ color: 'var(--accent)', margin: '0 auto' }} />
+                  <p className="mt-2 text-sm font-semibold" style={{ color: 'var(--accent)' }}>{audioFile.name}</p>
+                  <p className="mt-1 text-xs" style={{ color: 'var(--ink-muted)' }}>{formatSize(audioFile.size)}</p>
                 </div>
               ) : (
                 <div>
-                  <p className="text-gray-500">Нажмите или перетащите файл</p>
-                  <p className="text-gray-400 text-xs mt-1">MP3, WAV, OGG, M4A, AAC, MP4, MOV, MKV, AVI</p>
+                  <UploadSimple size={30} weight="light" style={{ color: 'var(--accent)', margin: '0 auto' }} />
+                  <p className="mt-2 text-sm font-semibold" style={{ color: 'var(--ink)' }}>Перетащите аудио или видео</p>
+                  <p className="mt-1 text-xs" style={{ color: 'var(--ink-muted)' }}>MP3, WAV, OGG, M4A, AAC, MP4, MOV, MKV, AVI · до 500 МБ</p>
                 </div>
               )}
             </div>
@@ -1167,10 +1173,11 @@ function App() {
           <button
             onClick={handleTranscribe}
             disabled={!audioFile || transcribing || !backendReady || !asrReady}
-            className="w-full disabled:bg-gray-300 text-white font-bold py-3 px-6 rounded-lg transition"
-            style={{ background: (!audioFile || transcribing || !backendReady || !asrReady) ? undefined : '#0c3b26' }}
+            className="paper-btn w-full flex items-center justify-center gap-2 transition disabled:opacity-50"
+            style={{ height: 46 }}
           >
-            {transcribing ? '⏳ Обрабатываем...' : !asrReady && backendReady ? '⏳ Запуск GigaAM...' : '📝 Транскрибировать'}
+            <Waveform size={18} weight="bold" />
+            {transcribing ? 'Обрабатываем…' : !asrReady && backendReady ? 'Запуск GigaAM…' : 'Транскрибировать'}
           </button>
           {!asrReady && backendReady && (
             <div style={{ marginTop: 8 }}>
