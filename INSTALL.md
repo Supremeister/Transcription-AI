@@ -2,14 +2,14 @@
 
 ## Для пользователя установщика
 
-Сборок две, выбирать вручную не нужно: скачайте [тестер](https://github.com/Supremeister/Transcription-AI/releases/latest/download/Transcriptor-Tester.exe) — он проверит видеокарту, память и место на диске, порекомендует вариант и сам скачает нужный установщик.
+Сборок две, выбирать вручную не нужно: скачайте [тестер](https://github.com/Supremeister/Transcription-AI-releases/releases/latest/download/Transcriptor-Tester.exe) — он проверит видеокарту, память и место на диске, порекомендует вариант и сам скачает нужный установщик.
 
 Если хотите выбрать сами:
 
 | Сборка | Когда подходит | Размер |
 |--------|----------------|--------|
-| [GPU](https://github.com/Supremeister/Transcription-AI/releases/latest/download/Transcriptor-GPU-Setup.exe) | есть NVIDIA GeForce с драйвером, ~12 ГБ свободно | ≈1,9 ГБ |
-| [CPU](https://github.com/Supremeister/Transcription-AI/releases/latest/download/Transcriptor-CPU-Setup.exe) | любая машина, в том числе без видеокарты | меньше, но медленнее |
+| [GPU](https://github.com/Supremeister/Transcription-AI-releases/releases/latest/download/Transcriptor-GPU-Setup.exe) | есть NVIDIA GeForce с драйвером, ~12 ГБ свободно | ≈1,9 ГБ |
+| [CPU](https://github.com/Supremeister/Transcription-AI-releases/releases/latest/download/Transcriptor-CPU-Setup.exe) | любая машина, в том числе без видеокарты | меньше, но медленнее |
 
 Права администратора не нужны, Python и Node.js — тоже: сервис распознавания и все библиотеки уже внутри.
 

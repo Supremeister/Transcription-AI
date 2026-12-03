@@ -1,6 +1,6 @@
 {
   "name": "transcriptor",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Локальный транскрибатор на GigaAM v3 RNNT",
   "author": "Supremeister",
   "repository": {
@@ -93,7 +93,7 @@
     "publish": {
       "provider": "github",
       "owner": "Supremeister",
-      "repo": "Transcription-AI",
+      "repo": "Transcription-AI-releases",
       "releaseType": "release"
     }
   },

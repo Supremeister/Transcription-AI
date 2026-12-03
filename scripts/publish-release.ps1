@@ -143,7 +143,7 @@ foreach ($build in $builds) {
   $stable[$build.variant] = Join-Path $out ("{0}.exe" -f $build.name)
 }
 
-$baseUrl = 'https://github.com/Supremeister/Transcription-AI/releases/latest/download'
+$baseUrl = 'https://github.com/Supremeister/Transcription-AI-releases/releases/latest/download'
 $manifest = [ordered]@{
   version = $version
   variants = [ordered]@{}
@@ -182,7 +182,7 @@ $Notes
 
 $tagArgs = @('release', 'create', $tag, '--title', "Транскрибатор $version", '--notes-file', $notesFile)
 $commit = (& git rev-parse HEAD).Trim()
-$tagArgs += @('--target', $commit)
+$tagArgs += @('--repo', 'Supremeister/Transcription-AI-releases')
 if ($Draft) { $tagArgs += '--draft' }
 
 # Сначала мелкие файлы: обрыв на гигабайтах не должен ломать создание релиза.
@@ -200,7 +200,7 @@ if ($LASTEXITCODE -ne 0) { Fail 'gh release create завершился с ош�
 
 function Upload-Asset([string]$file, [int]$attempts = 5) {
   for ($i = 1; $i -le $attempts; $i++) {
-    & gh release upload $tag $file --clobber | Out-Host
+    & gh release upload $tag $file --clobber -R Supremeister/Transcription-AI-releases | Out-Host
     if ($LASTEXITCODE -eq 0) { return }
     Write-Host ("Загрузка не удалась ({0}), попытка {1} из {2}" -f (Split-Path $file -Leaf), $i, $attempts) -ForegroundColor Yellow
     Start-Sleep -Seconds (15 * $i)
@@ -216,7 +216,7 @@ foreach ($file in $assets) {
 
 Write-Host ''
 Write-Host 'Готово.' -ForegroundColor Green
-Write-Host "Страница: https://github.com/Supremeister/Transcription-AI/releases/tag/$tag"
+Write-Host "Страница: https://github.com/Supremeister/Transcription-AI-releases/releases/tag/$tag"
 Write-Host "Тестер:   $baseUrl/Transcriptor-Tester.exe"
-Write-Host "GPU:      $baseUrl/Transcriptor-GPU-Setup-Latest.exe ($($sizes['gpu']) МБ)"
-Write-Host "CPU:      $baseUrl/Transcriptor-CPU-Setup-Latest.exe ($($sizes['cpu']) МБ)"
+Write-Host "GPU:      $baseUrl/Transcriptor-GPU-Setup.exe ($($sizes['gpu']) МБ)"
+Write-Host "CPU:      $baseUrl/Transcriptor-CPU-Setup.exe ($($sizes['cpu']) МБ)"
